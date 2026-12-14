@@ -18,6 +18,7 @@ select{min-width:0;background:#15181c;padding:6px}
 p.h{max-width:600px;color:#9aa4ad;font-size:12px;margin:2px}
 label{display:flex;gap:10px;align-items:center;justify-content:space-between;width:min(400px,90vw)}
 input[type=range]{width:200px}
+#pname,#roomcode{font:700 15px Arial;padding:11px 12px;width:min(320px,88vw);text-align:center;background:#15181c;color:var(--t);border:2px solid #555;border-radius:4px;-webkit-user-select:text;user-select:text;letter-spacing:1px}
 table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bottom:1px solid #333}tr.me{color:#ffcf40}tr.al{color:#6fb3ff}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:5;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);text-shadow:0 1px 3px #000}
 #top{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:18px;font:800 16px Arial;background:rgba(0,0,0,.4);padding:4px 14px;border-radius:4px}
@@ -53,7 +54,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud">
- <div id="top"><span id="tm">5:00</span><span id="tmode"></span><span id="tsc"></span></div>
+ <div id="top"><span id="tm">5:00</span><span id="tmode"></span><span id="tsc"></span><span id="roomhud"></span></div>
  <canvas id="mm" width="130" height="130"></canvas>
  <div id="feed"></div>
  <div id="cross"><i></i><i></i><i></i><i></i></div>
@@ -74,11 +75,17 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
  <h1>WARZONE<b>SHADOW STRIKE</b></h1>
  <button data-m="dm">CLASSIC DEATHMATCH</button>
  <button data-m="zom">ZOMBIE SURVIVAL</button>
- <button data-m='tdm'>TEAM DEATHMATCH</button><button id='mpb'>MULTIPLAYER — COMING SOON</button><p class='h' id='mpst'>Mode multiplayer sedang disiapkan. Mode offline tetap bisa dimainkan.</p>
+ <button data-m='tdm'>TEAM DEATHMATCH</button><button id='mpb'>MULTIPLAYER ONLINE</button>
  <label style="width:240px">Kesulitan <select id="diff0"><option value="0">Mudah</option><option value="1" selected>Normal</option><option value="2">Sulit</option></select></label>
  <button id="set1">PENGATURAN</button>
  <p class="h">PC: WASD gerak · Mouse bidik · Klik kiri tembak · Klik kanan zoom · R reload · Shift lari · Spasi lompat · F senter · 1-4 / scroll ganti senjata · Tab skor · Esc jeda<br>Android: joystick kiri, geser layar kanan untuk bidik, tombol di kanan bawah (putar HP ke landscape).</p>
 </div>
+<div id="mplobby" class="ov"><h1>ONLINE <b>ROOM</b></h1>
+ <input id="pname" maxlength="12" placeholder="Nama pemain" autocomplete="off">
+ <input id="roomcode" maxlength="8" placeholder="Kode room" autocomplete="off" style="text-transform:uppercase">
+ <button id="mpcreate">BUAT ROOM BARU</button><button id="mpjoin">GABUNG ROOM</button>
+ <p class="h" id="mpst">Buat room atau masukkan kode dari teman.</p>
+ <button id="mpcancel">KEMBALI</button></div>
 <div id="pause" class="ov"><h1>JEDA</h1><table id="sbp"></table>
  <button id="resume">LANJUT</button><button id="set2">PENGATURAN</button><button id="quit">MENU UTAMA</button></div>
 <div id="settings" class="ov"><h1>PENGATURAN</h1>
@@ -89,6 +96,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
  <button id="back">KEMBALI</button></div>
 <div id="over" class="ov"><h1 id="ovt">GAME OVER</h1><div id="ovs"></div><button id="again">MAIN LAGI</button><button id="tomenu">MENU UTAMA</button></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (()=>{
@@ -403,7 +411,7 @@ function lockPtr(){if(touch)return;try{const p=cv.requestPointerLock();if(p&&p.c
 function fs(){try{const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}catch(x){}}
 function applyQ(){const sh=S.q>=2;R.shadowMap.enabled=sh;sun.castShadow=sh;const ms=S.q===3?4096:2048;if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}const an=sh?R.capabilities.getMaxAnisotropy():1,tx=[BT,ET,RT,GT];for(const m of bm)tx.push(m.map,m.emissiveMap);for(const t of tx)if(t.anisotropy!==an){t.anisotropy=an;t.needsUpdate=true}scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});resize()}
 function start(m){
- if(m==='mp'){$('mpst').textContent='MULTIPLAYER COMING SOON — fitur online akan ditambahkan nanti.';return}aInit();mode=m;Object.assign(pl,{x:0,y:0,z:8,vy:0,yaw:0,pitch:0,hp:100,ar:0,alive:true,k:0,d:0,score:0,team:(m==='dm'||m==='mp')?0:1,name:cleanName()});
+ if(m==='mp'&&!RM){$('mpst').textContent='Hubungkan ke room dulu.';return}aInit();mode=m;Object.assign(pl,{x:0,y:0,z:8,vy:0,yaw:0,pitch:0,hp:100,ar:0,alive:true,k:0,d:0,score:0,team:(m==='dm'||m==='mp')?0:1,name:cleanName()});
  W=WD.map(w=>Object.assign({},w,{mag:w.max,res:w.res}));fireT=reloadT=0;deadT=0;eh=1.65;hurt=0;ts=[0,0,0];time=300;wave=0;waveLeft=0;waveT=2;trig=false;semi=true;
  barrels.forEach(b=>{b.alive=true;b.m.visible=true;b.fuse=-1});pick.forEach(p=>{p.on=true;p.m.visible=true});
  setupBots();selW(0);$('feed').innerHTML='';st='play';if(m==='mp')mpEnter();else mpLeave();hadLock=false;show(null);$('hud').style.display='block';gunRoot.visible=true;applyQ();lockPtr();if(touch)fs();
@@ -445,36 +453,62 @@ LK.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches
 LK.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===lid){if(st==='play'&&pl.alive)look((t.clientX-lx)*2.2,(t.clientY-ly)*2.2);lx=t.clientX;ly=t.clientY}},{passive:false});
 const le=e=>{for(const t of e.changedTouches)if(t.identifier===lid)lid=null};LK.addEventListener('touchend',le);LK.addEventListener('touchcancel',le);
 
-/* ---------- multiplayer (room) ---------- */
-let RM=null,myPeer=null,nt=0,lastE=null,netAcc={},rtc=100;
+/* ---------- multiplayer: Supabase Realtime ---------- */
+let RM=null,myPeer=null,nt=0,lastE=null,netAcc={},rtc=100,roomChannel=null,roomReady=false;
 const esc=s=>{const d=document.createElement('div');d.textContent=String(s);return d.innerHTML};
 const nz=v=>isFinite(v)?clamp(+v,-100,100):0;
 const cn=s=>String(s||'').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,12);
-function cleanName(){return cn($('pname').value)||'Pemain'}
+function cleanName(){return cn($('pname')&&$('pname').value)||'Pemain'}
 function peerById(id){return bots.find(b=>b.remote&&b.peer===id)}
-function label(b){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 34px Arial';g.textAlign='center';g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=6;g.strokeText(b.name,128,44);g.fillText(b.name,128,44);const t=new THREE.CanvasTexture(c);if(b.sp2){b.sp2.material.map.dispose();b.sp2.material.map=t;b.sp2.material.needsUpdate=true}else{b.sp2=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));b.sp2.scale.set(2.4,.6,1);b.sp2.position.y=2.3;b.p.g.add(b.sp2)}b.ln=b.name}
+function label(b){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 34px Arial';g.textAlign='center';g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=6;g.strokeText(b.name,128,44);g.fillText(b.name,128,44);const t=new THREE.CanvasTexture(c);if(b.sp2){if(b.sp2.material.map)b.sp2.material.map.dispose();b.sp2.material.map=t;b.sp2.material.needsUpdate=true}else{b.sp2=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));b.sp2.scale.set(2.4,.6,1);b.sp2.position.y=2.3;b.p.g.add(b.sp2)}b.ln=b.name}
 function addRemote(p){let h=0;for(const c of p.peer)h=(h*31+c.charCodeAt(0))|0;const b=addBot(rtc++,false,DCOL[M.abs(h)%7],'Pemain');b.remote=true;b.peer=p.peer;b.alive=false;b.dieT=9;ALL=[pl,...bots];return b}
-function dropRemote(b){scene.remove(b.p.g);bots.splice(bots.indexOf(b),1);ALL=[pl,...bots]}
+function dropRemote(b){scene.remove(b.p.g);if(b.sp2&&b.sp2.material.map)b.sp2.material.map.dispose();const i=bots.indexOf(b);if(i>=0)bots.splice(i,1);ALL=[pl,...bots]}
 function clearRemotes(){for(const b of bots.slice())if(b.remote)dropRemote(b)}
-function syncRemotes(){if(!RM||mode!=='mp'||(st!=='play'&&st!=='pause'))return;const live=RM.peers().filter(p=>!p.isMe&&p.kind==='viewer'&&p.presence&&p.presence.mp===1);for(const p of live){const b=peerById(p.peer)||addRemote(p);b.pp=p.presence}for(const b of bots.slice())if(b.remote&&!live.some(p=>p.peer===b.peer))dropRemote(b)}
+function syncRemotes(){if(!RM||mode!=='mp'||(st!=='play'&&st!=='pause'))return;const live=RM.peers().filter(p=>!p.isMe&&p.presence&&p.presence.mp===1);for(const p of live){const b=peerById(p.peer)||addRemote(p);b.pp=p.presence}for(const b of bots.slice())if(b.remote&&!live.some(p=>p.peer===b.peer))dropRemote(b)}
 function updRemote(b,dt){const p=b.pp||{},m=b.p.g,al=p.a===1;b.name=cn(p.n)||'Pemain';b.k=+p.k||0;b.d=+p.d||0;if(b.ln!==b.name)label(b);const tx=nz(p.x),tz=nz(p.z),ty=clamp(+p.y||0,0,30);
  if(al&&!b.alive){b.alive=true;b.dieT=0;b.x=tx;b.z=tz;b.y=ty;m.visible=true;m.rotation.x=0}
  if(!al&&b.alive){b.alive=false;b.dieT=0}
- b.sp2.visible=b.alive;
+ if(b.sp2)b.sp2.visible=b.alive;
  if(!b.alive){b.dieT+=dt;m.rotation.x=M.min(b.dieT*3,1)*PI/2;if(b.dieT>4)m.visible=false;return}
  const ox=b.x,oz=b.z,f=M.min(1,dt*14);b.x+=(tx-b.x)*f;b.z+=(tz-b.z)*f;b.y+=(ty-b.y)*f;let dy=(+p.yaw||0)-b.yaw;dy=M.atan2(M.sin(dy),M.cos(dy));b.yaw+=dy*f;m.position.set(b.x,b.y,b.z);m.rotation.y=b.yaw;
  const mv=M.hypot(b.x-ox,b.z-oz);b.ph+=mv*2.4;const sw=mv>.001?M.sin(b.ph)*.7:0;b.p.lL.rotation.x=sw;b.p.lR.rotation.x=-sw}
-function netTick(dt){if(mode!=='mp'||!RM)return;nt-=dt;if(nt>0)return;nt=.05;if(st==='play')chk();RM.presence({mp:1,x:+pl.x.toFixed(2),y:+pl.y.toFixed(2),z:+pl.z.toFixed(2),yaw:+pl.yaw.toFixed(3),a:pl.alive?1:0,k:pl.k,d:pl.d,n:pl.name}).catch(()=>{})}
-function mpEnter(){if(!RM)return;nt=0;RM.presence({mp:1,a:1,x:pl.x,y:0,z:pl.z,yaw:0,k:0,d:0,n:pl.name}).catch(()=>{});syncRemotes();msg('ONLINE DEATHMATCH - 15 kill menang',2500)}
+function netTick(dt){if(mode!=='mp'||!RM)return;nt-=dt;if(nt>0)return;nt=.08;if(st==='play')chk();RM.presence({mp:1,x:+pl.x.toFixed(2),y:+pl.y.toFixed(2),z:+pl.z.toFixed(2),yaw:+pl.yaw.toFixed(3),a:pl.alive?1:0,k:pl.k,d:pl.d,n:pl.name}).catch(()=>{})}
+function mpEnter(){if(!RM)return;nt=0;RM.presence({mp:1,a:1,x:pl.x,y:0,z:pl.z,yaw:0,k:0,d:0,n:pl.name}).catch(()=>{});syncRemotes();$('roomhud').textContent='ROOM '+roomCode;msg('ROOM '+roomCode+' · BAGIKAN KODE INI KE TEMAN',4000)}
 function mpLeave(){clearRemotes();if(RM)RM.presence({mp:null,a:null,x:null,y:null,z:null,yaw:null,k:null,d:null,n:null}).catch(()=>{})}
 function flushNet(){for(const id in netAcc){const q=netAcc[id];if(RM)RM.emit('hit',{to:id,d:M.round(q.d),h:q.h}).catch(()=>{})}netAcc={}}
 function netInit(){
- RM.onPeers(ch=>{const me=ch.peers.find(p=>p.isMe&&p.sameTab);if(me)myPeer=me.peer;const n=ch.peers.filter(p=>!p.isMe&&p.presence&&p.presence.mp===1).length;$('mpst').textContent='Online: '+(ch.peers.length-1)+' orang lain di room, '+n+' sedang bermain';syncRemotes()});
+ RM.onPeers(ch=>{const n=ch.peers.filter(p=>!p.isMe&&p.presence&&p.presence.mp===1).length;$('mpst').textContent='Room '+roomCode+' · '+n+' pemain lain online';syncRemotes()});
  RM.on('shot',m=>{if(m.isMe||mode!=='mp'||st==='over')return;const d=m.data||{},a=d.a,b=d.b;if(!Array.isArray(a)||!Array.isArray(b))return;const A={x:nz(a[0]),y:clamp(+a[1]||0,0,40),z:nz(a[2])},E2={x:nz(b[0]),y:clamp(+b[1]||0,0,40),z:nz(b[2])};tracer(A,E2);const w=WD[d.w|0]||WD[0];snd(w.snd,.8,M.hypot(A.x-pl.x,A.z-pl.z));part(A.x,A.y,A.z,0,0,0,0xffc060,.7,.06,0,0,true,1)});
  RM.on('hit',m=>{if(m.isMe||mode!=='mp'||st!=='play'||!pl.alive)return;const d=m.data||{};if(d.to!==myPeer)return;dmgActor(pl,clamp(+d.d||0,0,150),peerById(m.peer),d.h===1)});
  RM.on('dead',m=>{if(mode!=='mp')return;const d=m.data||{},vn=cn(d.n)||'?';let kn='-';if(d.by&&d.by===myPeer){pl.k++;pl.score+=d.h?150:100;kn=pl.name;hitT=.3;msg('KILL '+vn,900);chk()}else if(d.by){const b=peerById(d.by);kn=b?b.name:'?'}feed(kn+(d.h?'  ⌖  ':'  ➜  ')+vn)});
  RM.on('bar',m=>{if(m.isMe||mode!=='mp')return;const o=barrels[(m.data&&m.data.i)|0];if(o)boom(o,null,true)})}
-$('mpb').onclick=()=>{$('mpst').textContent='MULTIPLAYER COMING SOON — mode Deathmatch, Zombie, dan Team Deathmatch sudah siap dimainkan offline.'};
+let roomCode='';
+const SUPABASE_URL='https://xiwynprzfdchwidwsvyy.supabase.co';
+const SUPABASE_KEY='sb_publishable_0SUE8OT-081CTTElYPuiMg_xjnmsOHo';
+const sbClient=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+async function connectRoom(code){
+ if(!sbClient){$('mpst').textContent='Supabase gagal dimuat. Periksa koneksi lalu muat ulang.';return}
+ code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);if(code.length<4){$('mpst').textContent='Kode room minimal 4 karakter.';return}
+ if(roomChannel){try{await sbClient.removeChannel(roomChannel)}catch(e){}roomChannel=null;RM=null}
+ roomCode=code;myPeer='p_'+Math.random().toString(36).slice(2)+Date.now().toString(36);
+ const ch=sbClient.channel('warzone-room-'+roomCode,{config:{presence:{key:myPeer},broadcast:{self:false}}});roomChannel=ch;
+ let peersNow=[];const refresh=()=>{const state=ch.presenceState();peersNow=[];for(const [key,items] of Object.entries(state)){const entry=(items||[])[0]||{};peersNow.push({peer:key,isMe:key===myPeer,kind:'viewer',presence:entry})}if(RM)RM._notify({peers:peersNow})};
+ ch.on('presence',{event:'sync'},refresh).on('presence',{event:'join'},refresh).on('presence',{event:'leave'},refresh);
+ const eventNames=['shot','hit','dead','bar'];for(const ev of eventNames)ch.on('broadcast',{event:ev},msg=>{const d=msg.payload||{};if(d.__from===myPeer)return;if(RM&&RM._events[ev])RM._events[ev]({isMe:false,data:d,peer:d.__from||''})});
+ $('mpst').textContent='Menghubungkan ke room '+roomCode+'...';
+ ch.subscribe(async status=>{
+  if(status==='SUBSCRIBED'){
+   roomReady=true;
+   RM={_events:{},_peerCb:null,_notify:null,peers:()=>peersNow,presence:data=>ch.track(data),emit:(event,data)=>ch.send({type:'broadcast',event,payload:{...data,__from:myPeer}}),on:(event,cb)=>{RM._events[event]=cb},onPeers:cb=>{RM._peerCb=cb},_notify:info=>{if(RM._peerCb)RM._peerCb(info)}};
+   netInit();refresh();$('mpst').textContent='Terhubung! Room '+roomCode+' siap. Memulai game...';
+   $('roomcode').value=roomCode;start('mp');
+  }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){$('mpst').textContent='Gagal masuk room ('+status+'). Coba lagi.';roomReady=false}
+ });
+}
+$('mpb').onclick=()=>{show('mplobby');$('mpst').textContent='Buat room baru atau gabung menggunakan kode teman.'};
+$('mpcreate').onclick=()=>{const code=Math.random().toString(36).slice(2,7).toUpperCase();$('roomcode').value=code;connectRoom(code)};
+$('mpjoin').onclick=()=>connectRoom($('roomcode').value);
+$('mpcancel').onclick=()=>show('menu');
 /* ---------- main loop ---------- */
 let last=0;
 function loop(t){requestAnimationFrame(loop);const dt=M.min(.05,(t-last)/1000||0);last=t;
