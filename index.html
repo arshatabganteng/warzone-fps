@@ -109,9 +109,45 @@ function fail(t){$('menu').innerHTML='<h1>'+t+'</h1><p class="h">Periksa koneksi
 if(typeof THREE==='undefined'){fail('Three.js gagal dimuat');return}
 let R;try{R=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'})}catch(e){fail('WebGL tidak didukung');return}
 const cv=$('c');R.shadowMap.type=THREE.PCFShadowMap;
+// Cinematic post-processing: filmic tone mapping + color grading + subtle grain/vignette.
+R.outputEncoding=THREE.sRGBEncoding;
+R.toneMapping=THREE.ACESFilmicToneMapping;
+R.toneMappingExposure=1.08;
+const postTarget=new THREE.WebGLRenderTarget(1,1,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,stencilBuffer:false});
+postTarget.texture.generateMipmaps=false;
+const postScene=new THREE.Scene();
+const postCamera=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const postMaterial=new THREE.ShaderMaterial({
+ uniforms:{tDiffuse:{value:postTarget.texture},uTime:{value:0},uResolution:{value:new THREE.Vector2(1,1)}},
+ vertexShader:`varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position,1.0);}`,
+ fragmentShader:`
+  uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uResolution; varying vec2 vUv;
+  void main(){
+   vec3 c=texture2D(tDiffuse,vUv).rgb;
+   // Gentle cinematic contrast and saturation, preserving highlight detail.
+   float l=dot(c,vec3(0.2126,0.7152,0.0722));
+   c=mix(vec3(l),c,1.12);
+   c=(c-vec3(0.5))*1.075+vec3(0.5);
+   c*=vec3(1.025,1.008,0.985);
+   // Subtle cool shadows / warm highlights.
+   c+=vec3(0.006,0.009,0.014)*(1.0-smoothstep(0.15,0.75,l));
+   c+=vec3(0.012,0.006,-0.004)*smoothstep(0.55,0.95,l);
+   // Soft lens vignette.
+   vec2 q=(vUv-0.5)*vec2(uResolution.x/max(uResolution.y,1.0),1.0);
+   float vig=1.0-smoothstep(0.28,0.92,length(q));
+   c*=mix(0.78,1.0,vig);
+   // Fine, restrained film grain.
+   float n=fract(sin(dot(gl_FragCoord.xy+uTime*17.0,vec2(12.9898,78.233)))*43758.5453);
+   c+=(n-0.5)*0.012;
+   gl_FragColor=vec4(max(c,vec3(0.0)),1.0);
+   #include <tonemapping_fragment>
+   #include <encodings_fragment>
+  }`
+});
+const postQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMaterial);postScene.add(postQuad);
 const scene=new THREE.Scene(),C1=new THREE.Color(0x8db8e6);scene.background=C1;scene.fog=new THREE.Fog(0x8db8e6,30,170);
 const cam=new THREE.PerspectiveCamera(75,1,.1,260);cam.rotation.order='YXZ';scene.add(cam);
-function resize(){const b=M.min(devicePixelRatio||1,2);R.setPixelRatio([M.min(b,1)*.7,M.min(b,1.25),b,M.min(3,M.max(b,3840/innerWidth))][S.q]);R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+function resize(){const b=M.min(devicePixelRatio||1,2);R.setPixelRatio([M.min(b,1)*.7,M.min(b,1.25),b,M.min(3,M.max(b,3840/innerWidth))][S.q]);R.setSize(innerWidth,innerHeight,false);const db=new THREE.Vector2();R.getDrawingBufferSize(db);postTarget.setSize(db.x,db.y);postMaterial.uniforms.uResolution.value.set(db.x,db.y);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);
 const hemi=new THREE.HemisphereLight(0xbfd6ff,0x3a3328,.8);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff1d6,1);scene.add(sun,sun.target);
@@ -518,7 +554,7 @@ function loop(t){requestAnimationFrame(loop);const dt=M.min(.05,(t-last)/1000||0
  if(st==='play')update(dt);
  else if(st==='menu'||st==='over'){sky(dt);clock+=dt;const a=clock*.12;cam.fov=75;cam.updateProjectionMatrix();cam.position.set(M.cos(a)*30,16,M.sin(a)*30);cam.lookAt(0,6,0);gunRoot.visible=false;
   for(const f of fires)f.s.scale.setScalar(2.2+M.sin(clock*13+f.x)*.5);for(const b of bots)if(b.alive&&!b.remote)updBot(b,dt)}
- R.render(scene,cam)}
+ postMaterial.uniforms.uTime.value=t*.001;R.setRenderTarget(postTarget);R.render(scene,cam);R.setRenderTarget(null);R.render(postScene,postCamera)}
 applyQ();resize();requestAnimationFrame(loop);
 })();
 </script>
