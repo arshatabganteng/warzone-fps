@@ -83,7 +83,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
 <div id="mplobby" class="ov"><h1>ONLINE <b>ROOM</b></h1>
  <input id="pname" maxlength="12" placeholder="Nama pemain" autocomplete="off">
  <input id="roomcode" maxlength="8" placeholder="Kode room" autocomplete="off" style="text-transform:uppercase">
- <button id="mpcreate">BUAT ROOM BARU</button><button id="mpjoin">GABUNG ROOM</button>
+ <button id="mpPublic">MASUK PUBLIC DEATHMATCH</button><button id="mpcreate">BUAT ROOM BARU</button><button id="mpjoin">GABUNG ROOM</button>
  <p class="h" id="mpst">Buat room atau masukkan kode dari teman.</p>
  <button id="mpcancel">KEMBALI</button></div>
 <div id="pause" class="ov"><h1>JEDA</h1><table id="sbp"></table>
@@ -546,6 +546,7 @@ async function connectRoom(code){
  });
 }
 $('mpb').onclick=()=>{show('mplobby');$('mpst').textContent='Buat room baru atau gabung menggunakan kode teman.'};
+$('mpPublic').onclick=()=>{connectRoom('PUBLICDM')};
 $('mpcreate').onclick=()=>{const code=Math.random().toString(36).slice(2,7).toUpperCase();$('roomcode').value=code;connectRoom(code)};
 $('mpjoin').onclick=()=>connectRoom($('roomcode').value);
 $('mpcancel').onclick=()=>show('menu');
