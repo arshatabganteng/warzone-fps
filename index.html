@@ -326,7 +326,8 @@ function spawnBot(b){const s=pickSpawn(30);b.x=s[0]+(rnd()-.5)*3;b.z=s[1]+(rnd()
 function pickSpawn(min){let best=SP[0],bd=-1;for(let i=0;i<8;i++){const s=SP[(rnd()*SP.length)|0],d=M.hypot(s[0]-pl.x,s[1]-pl.z);if(d>=min)return s;if(d>bd){bd=d;best=s}}return best}
 function setupBots(){
  for(const b of bots)scene.remove(b.p.g);bots.length=0;
- if(mode==='dm'){for(let i=0;i<7;i++)spawnBot(addBot(i+1,false,DCOL[i],NM[i]))}
+ if(mode==='mp'){/* Public multiplayer: no AI/NPC bots. Only remote human players are added by Supabase presence. */}
+ else if(mode==='dm'){for(let i=0;i<7;i++)spawnBot(addBot(i+1,false,DCOL[i],NM[i]))}
  else if(mode==='tdm'){for(let i=0;i<4;i++)spawnBot(addBot(1,false,0x2f6fd0,'[B] '+NM[i]));for(let i=0;i<5;i++)spawnBot(addBot(2,false,0xc0392b,'[M] '+NM[i+4]))}
  else if(mode==='zom'){for(let i=0;i<22;i++)addBot(2,true,0,'ZOMBIE')}
  ALL=[pl,...bots]}
@@ -411,7 +412,7 @@ function update(dt){
   else if(az===0){waveT-=dt;if(waveT<=0){wave++;waveLeft=5+wave*3;waveT=4;pl.hp=M.min(100,pl.hp+25);msg('WAVE '+wave,2000)}}
   T(E.tm,'WAVE '+wave);T(E.tmode,'ZOMBIE SURVIVAL');T(E.tsc,'Sisa: '+(az+waveLeft)+'  Skor: '+pl.score)}
  else{if(mode==='mp'){if(roomHost()){time-=dt}else{/* timer follows the room host */}}else time-=dt;if(time<=0){const a=mode==='tdm'?ts[1]>=ts[2]:ALL.slice().sort((x,y)=>y.k-x.k)[0]===pl;fin(a);return}
-  const m=M.ceil(time);T(E.tm,((m/60)|0)+':'+('0'+m%60).slice(-2));T(E.tmode,mode==='dm'?'DEATHMATCH (20 kill)':mode==='mp'?'ONLINE DM (15 kill)':'TEAM DEATHMATCH (30)');T(E.tsc,mode==='tdm'?'Biru '+ts[1]+' - '+ts[2]+' Merah':'Kill: '+pl.k+(mode==='mp'?' · Pemain: '+(bots.length+1):''))}
+  const m=M.ceil(time);T(E.tm,((m/60)|0)+':'+('0'+m%60).slice(-2));T(E.tmode,mode==='dm'?'DEATHMATCH (20 kill)':mode==='mp'?'ONLINE DM (15 kill)':'TEAM DEATHMATCH (30)');T(E.tsc,mode==='tdm'?'Biru '+ts[1]+' - '+ts[2]+' Merah':'Kill: '+pl.k+(mode==='mp'?' · Pemain: '+(bots.filter(b=>b.remote&&b.pp&&b.pp.mp===1).length+1):''))}
  camUpdate(dt);hudUpdate(dt)}
 function camUpdate(dt){
  const w=W[cur]||WD[0],tf=zoom&&cur===1?22:zoom?58:(sprinting?82:75);cam.fov+=(tf-cam.fov)*M.min(1,dt*12);cam.updateProjectionMatrix();
