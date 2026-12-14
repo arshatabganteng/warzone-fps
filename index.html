@@ -50,7 +50,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
 #joy{left:0;top:0;width:45%;height:100%}#look{right:0;top:0;width:55%;height:100%}
 #knob{display:none;width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,.25);border:2px solid #fff6;transform:translate(-50%,-50%);pointer-events:none;z-index:7}
 .tb{min-width:0!important;width:62px;height:62px;padding:0!important;border-radius:50%;font-size:11px!important;background:rgba(0,0,0,.5);z-index:7}
-#bf{right:26px;bottom:50px;width:88px;height:88px;background:rgba(255,60,20,.5)}#br{right:128px;bottom:36px}#bj{right:30px;bottom:154px}#bz{right:122px;bottom:112px}#bw{right:196px;bottom:80px}#bs{left:26px;bottom:26px}#bp{left:10px;top:10px;width:46px;height:46px}#bl{right:196px;bottom:150px}#bprev{right:196px;bottom:8px}#bscore{right:270px;bottom:8px}#hudedit{position:fixed;left:66px;top:10px;z-index:12;padding:9px 12px!important;font-size:10px!important;background:rgba(0,0,0,.75)!important;border:1px solid #ff6a1a!important;border-radius:8px;color:#fff}#pname{font:700 15px Arial;padding:10px;min-width:240px;text-align:center;background:#15181c;color:var(--t);border:2px solid #555;border-radius:4px;-webkit-user-select:text;user-select:text}
+#bf{right:26px;bottom:50px;width:88px;height:88px;background:rgba(255,60,20,.5)}#br{right:128px;bottom:36px}#bj{right:30px;bottom:154px}#bz{right:122px;bottom:112px}#bw{right:196px;bottom:80px}#bs{left:26px;bottom:26px}#bp{left:10px;top:10px;width:46px;height:46px}#bl{right:196px;bottom:150px}#bprev{right:196px;bottom:8px}#bscore{right:270px;bottom:8px}#hudedit{position:fixed;left:66px;top:10px;z-index:12;padding:9px 12px!important;font-size:10px!important;background:rgba(0,0,0,.75)!important;border:1px solid #ff6a1a!important;border-radius:8px;color:#fff}#hudsmaller,#hudlarger{position:fixed;top:58px;z-index:12;width:44px;height:38px;padding:0!important;font-size:17px!important;background:rgba(0,0,0,.8)!important;border:1px solid #ff6a1a!important;border-radius:8px;color:#fff}#hudsmaller{left:66px}#hudlarger{left:116px}#hudselected{position:fixed;left:168px;top:68px;z-index:12;font:700 11px Arial;color:#fff;text-shadow:0 1px 3px #000}#pname{font:700 15px Arial;padding:10px;min-width:240px;text-align:center;background:#15181c;color:var(--t);border:2px solid #555;border-radius:4px;-webkit-user-select:text;user-select:text}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud">
@@ -68,7 +68,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
 <div id="touch">
  <div id="joy"></div><div id="look"></div><div id="knob"></div>
  <button class="tb" id="bf">FIRE</button><button class="tb" id="br">RELOAD</button><button class="tb" id="bj">JUMP</button>
- <button class="tb" id="bz">ZOOM</button><button class="tb" id="bw">GANTI</button><button class='tb' id='bs'>LARI</button><button class='tb' id='bl'>SENTER</button><button class="tb" id="bp">II</button><button class="tb" id="bprev">PREV</button><button class="tb" id="bscore">SKOR</button><button id="hudedit">ATUR HUD</button>
+ <button class="tb" id="bz">ZOOM</button><button class="tb" id="bw">GANTI</button><button class='tb' id='bs'>LARI</button><button class='tb' id='bl'>SENTER</button><button class="tb" id="bp">II</button><button class="tb" id="bprev">PREV</button><button class="tb" id="bscore">SKOR</button><button id="hudedit">ATUR HUD</button><button id="hudsmaller">A−</button><button id="hudlarger">A+</button><span id="hudselected">Pilih tombol</span>
 </div>
 
 <div id="menu" class="ov on">
@@ -485,13 +485,17 @@ tb('bf',()=>{trig=true;semi=true},()=>{trig=false;semi=true});tb('br',()=>{if(st
 tb('bz',()=>{if(st==='play'&&pl.alive)zoom=!zoom});tb('bw',()=>{if(st==='play'&&pl.alive)selW((cur+1)%4)});tb('bs',()=>{tSprint=!tSprint;$('bs').style.background=tSprint?'#ff6a1a':''});tb('bp',()=>pause());tb('bl',()=>{flOn=!flOn});
 tb('bprev',()=>{if(st==='play'&&pl.alive)selW((cur+3)%4)});
 tb('bscore',()=>{$('sb').style.display=$('sb').style.display==='block'?'none':'block';$('sbt').innerHTML=sbHTML()});
-let hudEditing=false,hudDrag=null;
-function loadHudLayout(){try{const p=JSON.parse(localStorage.getItem('warzone-hud-layout')||'{}');document.querySelectorAll('#touch .tb').forEach(b=>{if(p[b.id]){b.style.left=p[b.id].left;b.style.top=p[b.id].top;b.style.right='auto';b.style.bottom='auto'}})}catch(e){}}
-function saveHudLayout(){const p={};document.querySelectorAll('#touch .tb').forEach(b=>{if(b.style.left&&b.style.top)p[b.id]={left:b.style.left,top:b.style.top}});try{localStorage.setItem('warzone-hud-layout',JSON.stringify(p))}catch(e){}}
+let hudEditing=false,hudDrag=null,hudSelected=null;
+function loadHudLayout(){try{const p=JSON.parse(localStorage.getItem('warzone-hud-layout')||'{}');document.querySelectorAll('#touch .tb').forEach(b=>{if(p[b.id]){if(p[b.id].left){b.style.left=p[b.id].left;b.style.top=p[b.id].top;b.style.right='auto';b.style.bottom='auto'}if(p[b.id].scale)b.style.transform='scale('+clamp(+p[b.id].scale,.65,1.8)+')'}})}catch(e){}}
+function saveHudLayout(){const p={};document.querySelectorAll('#touch .tb').forEach(b=>{const q={};if(b.style.left&&b.style.top){q.left=b.style.left;q.top=b.style.top}const m=(b.style.transform||'').match(/scale\\(([^)]+)\\)/);if(m)q.scale=+m[1];if(Object.keys(q).length)p[b.id]=q});try{localStorage.setItem('warzone-hud-layout',JSON.stringify(p))}catch(e){}}
+function selectHudButton(b){hudSelected=b;$('hudselected').textContent='Dipilih: '+b.textContent+' · '+Math.round((+(b.dataset.hudScale||1))*100)+'%';document.querySelectorAll('#touch .tb').forEach(x=>x.style.borderColor=x===b?'#fff':'');}
+function resizeHudButton(delta){if(!hudEditing||!hudSelected)return;const n=clamp(+(hudSelected.dataset.hudScale||1)+delta,.65,1.8);hudSelected.dataset.hudScale=n.toFixed(2);hudSelected.style.transform='scale('+n+')';selectHudButton(hudSelected);saveHudLayout()}
 loadHudLayout();
-$('hudedit').addEventListener('click',()=>{hudEditing=!hudEditing;$('hudedit').textContent=hudEditing?'SIMPAN HUD':'ATUR HUD';$('hudedit').style.background=hudEditing?'#b34a16':'rgba(0,0,0,.75)';document.querySelectorAll('#touch .tb').forEach(b=>b.style.outline=hudEditing?'2px dashed #fff':'none')});
+document.querySelectorAll('#touch .tb').forEach(b=>{const m=(b.style.transform||'').match(/scale\\(([^)]+)\\)/);if(m)b.dataset.hudScale=m[1]});
+$('hudsmaller').addEventListener('click',()=>resizeHudButton(-.1));$('hudlarger').addEventListener('click',()=>resizeHudButton(.1));
+$('hudedit').addEventListener('click',()=>{hudEditing=!hudEditing;$('hudedit').textContent=hudEditing?'SIMPAN HUD':'ATUR HUD';$('hudedit').style.background=hudEditing?'#b34a16':'rgba(0,0,0,.75)';$('hudsmaller').style.display=hudEditing?'block':'none';$('hudlarger').style.display=hudEditing?'block':'none';$('hudselected').style.display=hudEditing?'block':'none';document.querySelectorAll('#touch .tb').forEach(b=>b.style.outline=hudEditing?'2px dashed #fff':'none');if(!hudEditing){hudSelected=null;$('hudselected').textContent='Pilih tombol'}});
 document.querySelectorAll('#touch .tb').forEach(b=>{
- b.addEventListener('pointerdown',e=>{if(!hudEditing)return;e.preventDefault();hudDrag={el:b,x:e.clientX,y:e.clientY,left:b.getBoundingClientRect().left,top:b.getBoundingClientRect().top};b.setPointerCapture(e.pointerId)});
+ b.addEventListener('pointerdown',e=>{if(!hudEditing)return;e.preventDefault();selectHudButton(b);hudDrag={el:b,x:e.clientX,y:e.clientY,left:b.getBoundingClientRect().left,top:b.getBoundingClientRect().top};b.setPointerCapture(e.pointerId)});
  b.addEventListener('pointermove',e=>{if(!hudEditing||!hudDrag||hudDrag.el!==b)return;const x=clamp(hudDrag.left+e.clientX-hudDrag.x,0,innerWidth-b.offsetWidth),y=clamp(hudDrag.top+e.clientY-hudDrag.y,0,innerHeight-b.offsetHeight);b.style.left=x+'px';b.style.top=y+'px';b.style.right='auto';b.style.bottom='auto'});
  b.addEventListener('pointerup',()=>{if(hudDrag&&hudDrag.el===b){hudDrag=null;saveHudLayout()}});
 });
