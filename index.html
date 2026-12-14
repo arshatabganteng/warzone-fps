@@ -446,13 +446,14 @@ function show(id){document.querySelectorAll('.ov').forEach(o=>o.classList.remove
 function lockPtr(){if(touch)return;try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{noLock=true})}catch(e){noLock=true}}
 function fs(){try{const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}catch(x){}}
 function applyQ(){const sh=S.q>=2;R.shadowMap.enabled=sh;sun.castShadow=sh;const ms=S.q===3?4096:2048;if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}const an=sh?R.capabilities.getMaxAnisotropy():1,tx=[BT,ET,RT,GT];for(const m of bm)tx.push(m.map,m.emissiveMap);for(const t of tx)if(t.anisotropy!==an){t.anisotropy=an;t.needsUpdate=true}scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});resize()}
+function resetControls(){for(const k in keys)keys[k]=false;jdx=jdy=0;jid=lid=null;if(kn)kn.style.display='none';trig=false;semi=true;tSprint=false;zoom=false;$('bs').style.background=''}
 function start(m){
- if(m==='mp'&&!RM){$('mpst').textContent='Hubungkan ke room dulu.';return}aInit();mode=m;Object.assign(pl,{x:0,y:0,z:8,vy:0,yaw:0,pitch:0,hp:100,ar:0,alive:true,k:0,d:0,score:0,team:(m==='dm'||m==='mp')?0:1,name:cleanName()});
+ if(m==='mp'&&!RM){$('mpst').textContent='Hubungkan ke room dulu.';return}resetControls();aInit();mode=m;Object.assign(pl,{x:0,y:0,z:8,vy:0,yaw:0,pitch:0,hp:100,ar:0,alive:true,k:0,d:0,score:0,team:(m==='dm'||m==='mp')?0:1,name:cleanName()});
  W=WD.map(w=>Object.assign({},w,{mag:w.max,res:w.res}));fireT=reloadT=0;deadT=0;eh=1.65;hurt=0;ts=[0,0,0];time=300;wave=0;waveLeft=0;waveT=2;trig=false;semi=true;
  barrels.forEach(b=>{b.alive=true;b.m.visible=true;b.fuse=-1});pick.forEach(p=>{p.on=true;p.m.visible=true});
  setupBots();selW(0);$('feed').innerHTML='';st='play';if(m==='mp')mpEnter();else mpLeave();hadLock=false;show(null);$('hud').style.display='block';gunRoot.visible=true;applyQ();lockPtr();if(touch)fs();
  msg(m==='zom'?'BERTAHAN HIDUP!':'PERTEMPURAN DIMULAI',2000)}
-function pause(){if(st!=='play')return;st='pause';trig=false;try{document.exitPointerLock()}catch(e){}$('sbp').innerHTML=sbHTML();show('pause')}
+function pause(){if(st!=='play')return;st='pause';resetControls();try{document.exitPointerLock()}catch(e){}$('sbp').innerHTML=sbHTML();show('pause')}
 function resume(){if(st!=='pause')return;st='play';show(null);lockPtr()}
 function toMenu(){mpLeave();st='menu';$('hud').style.display='none';$('scope').style.display='none';gunRoot.visible=false;try{document.exitPointerLock()}catch(e){}show('menu')}
 function over(t,s){mpLeave();st='over';trig=false;try{document.exitPointerLock()}catch(e){}$('hud').style.display='none';$('scope').style.display='none';gunRoot.visible=false;$('ovt').textContent=t;
@@ -518,7 +519,7 @@ function netInit(){
  RM.on('pos',m=>{if(m.isMe||mode!=='mp')return;const d=m.data||{};if(!m.peer)return;let b=peerById(m.peer);if(!b){b=addRemote({peer:m.peer});ALL=[pl,...bots]}b.pp=d});
  RM.on('clock',m=>{if(m.isMe||mode!=='mp')return;const v=Number(m.data&&m.data.t);if(Number.isFinite(v))time=clamp(v,0,300)});
  RM.on('shot',m=>{if(m.isMe||mode!=='mp'||st==='over')return;const d=m.data||{},a=d.a,b=d.b;if(!Array.isArray(a)||!Array.isArray(b))return;const A={x:nz(a[0]),y:clamp(+a[1]||0,0,40),z:nz(a[2])},E2={x:nz(b[0]),y:clamp(+b[1]||0,0,40),z:nz(b[2])};tracer(A,E2);const w=WD[d.w|0]||WD[0];snd(w.snd,.8,M.hypot(A.x-pl.x,A.z-pl.z));part(A.x,A.y,A.z,0,0,0,0xffc060,.7,.06,0,0,true,1)});
- RM.on('hit',m=>{if(m.isMe||mode!=='mp'||st!=='play'||!pl.alive)return;const d=m.data||{};if(d.to!==myPeer)return;dmgActor(pl,clamp(+d.d||0,0,150),peerById(m.peer),d.h===1)});
+ RM.on('hit',m=>{if(m.isMe||mode!=='mp'||st!=='play'||!pl.alive)return;const d=m.data||{};if(d.to!==myPeer)return;dmgActor(pl,clamp(+d.d||0,0,150),peerById(m.peer)||{remote:true,peer:m.peer,name:'Pemain'},d.h===1)});
  RM.on('dead',m=>{if(mode!=='mp')return;const d=m.data||{},vn=cn(d.n)||'?';let kn='-';if(d.by&&d.by===myPeer){pl.k++;pl.score+=d.h?150:100;kn=pl.name;hitT=.3;msg('KILL '+vn,900);chk()}else if(d.by){const b=peerById(d.by);kn=b?b.name:'?'}feed(kn+(d.h?'  ⌖  ':'  ➜  ')+vn)});
  RM.on('bar',m=>{if(m.isMe||mode!=='mp')return;const o=barrels[(m.data&&m.data.i)|0];if(o)boom(o,null,true)})}
 let roomCode='';
