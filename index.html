@@ -52,7 +52,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
 #scope:before,#scope:after{content:"";position:absolute;background:#000}
 #scope:before{left:50%;top:0;width:2px;height:100%}#scope:after{top:50%;left:0;height:2px;width:100%}
 #sb{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;background:rgba(0,0,0,.8);padding:14px;display:none;border:1px solid #fff3}
-#touch{display:none;pointer-events:none;z-index:9}body.touch #touch{display:block}#touch .tb,#touch #hudedit{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}#touch #joy,#touch #look{pointer-events:auto;touch-action:none}body.touch #ammo{bottom:auto;top:140px;font-size:30px}body.touch #stat{width:min(240px,34vw)}
+#touch{display:none;pointer-events:none;z-index:9;touch-action:none}body.touch #touch{display:block}#touch .tb,#touch #hudedit{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}#touch #joy,#touch #look{pointer-events:auto;touch-action:none; -webkit-user-select:none;user-select:none}body.touch #ammo{bottom:auto;top:140px;font-size:30px}body.touch #stat{width:min(240px,34vw)}
 #touch>*{position:fixed}
 #joy{left:0;top:0;width:45%;height:100%}#look{right:0;top:0;width:55%;height:100%}
 #knob{display:none;width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,.25);border:2px solid #fff6;transform:translate(-50%,-50%);pointer-events:none;z-index:7}
@@ -468,7 +468,7 @@ function show(id){document.querySelectorAll('.ov').forEach(o=>o.classList.remove
 function lockPtr(){if(touch)return;try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{noLock=true})}catch(e){noLock=true}}
 function fs(){try{const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}catch(x){}}
 function applyQ(){const sh=S.q>=2;R.shadowMap.enabled=sh;sun.castShadow=sh;const ms=S.q===3?4096:2048;if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}const an=sh?R.capabilities.getMaxAnisotropy():1,tx=[BT,ET,RT,GT];for(const m of bm)tx.push(m.map,m.emissiveMap);for(const t of tx)if(t.anisotropy!==an){t.anisotropy=an;t.needsUpdate=true}scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});resize()}
-function resetControls(){for(const k in keys)keys[k]=false;jdx=jdy=0;jid=lid=null;if(kn)kn.style.display='none';trig=false;semi=true;tSprint=false;zoom=false;$('bs').style.background=''}
+function resetControls(){for(const k in keys)keys[k]=false;jdx=jdy=0;jid=null;if(typeof lookPointers!=='undefined')lookPointers.clear();if(kn)kn.style.display='none';trig=false;semi=true;tSprint=false;zoom=false;$('bs').style.background=''}
 function start(m){
  if(m==='mp'&&!RM){$('mpst').textContent='Hubungkan ke room dulu.';return}resetControls();aInit();mode=m;Object.assign(pl,{x:0,y:0,z:8,vy:0,yaw:0,pitch:0,hp:100,ar:0,alive:true,k:0,d:0,score:0,team:(m==='dm'||m==='mp')?0:1,name:cleanName()});
  W=WD.map(w=>Object.assign({},w,{mag:w.max,res:w.res}));fireT=reloadT=0;deadT=0;eh=1.65;hurt=0;ts=[0,0,0];time=300;wave=0;waveLeft=0;waveT=2;trig=false;semi=true;
@@ -596,13 +596,18 @@ document.querySelectorAll('#touch .tb').forEach(b=>{
  b.addEventListener('pointerup',finish);b.addEventListener('pointercancel',finish);
 });
 
-const J=$('joy'),kn=$('knob'),LK=$('look');let jid=null,jx=0,jy=0,lid=null,lx=0,ly=0;
-J.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];jid=t.identifier;jx=t.clientX;jy=t.clientY;kn.style.display='block';kn.style.left=jx+'px';kn.style.top=jy+'px'},{passive:false});
-J.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===jid){let dx=t.clientX-jx,dy=t.clientY-jy;const l=M.hypot(dx,dy),mx=55;if(l>mx){dx*=mx/l;dy*=mx/l}jdx=dx/mx;jdy=dy/mx;kn.style.left=(jx+dx)+'px';kn.style.top=(jy+dy)+'px'}},{passive:false});
-const je=e=>{for(const t of e.changedTouches)if(t.identifier===jid){jid=null;jdx=jdy=0;kn.style.display='none'}};J.addEventListener('touchend',je);J.addEventListener('touchcancel',je);
-LK.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];lid=t.identifier;lx=t.clientX;ly=t.clientY},{passive:false});
-LK.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===lid){if(st==='play'&&pl.alive)look((t.clientX-lx)*2.2,(t.clientY-ly)*2.2);lx=t.clientX;ly=t.clientY}},{passive:false});
-const le=e=>{for(const t of e.changedTouches)if(t.identifier===lid)lid=null};LK.addEventListener('touchend',le);LK.addEventListener('touchcancel',le);
+const J=$('joy'),kn=$('knob'),LK=$('look');let jid=null,jx=0,jy=0;
+const lookPointers=new Map();
+// Pointer Events track each finger independently: joystick + look + action buttons
+// can all be held at once (including three or more simultaneous touches).
+J.addEventListener('pointerdown',e=>{if(jid!==null)return;e.preventDefault();jid=e.pointerId;jx=e.clientX;jy=e.clientY;J.setPointerCapture(e.pointerId);kn.style.display='block';kn.style.left=jx+'px';kn.style.top=jy+'px'});
+J.addEventListener('pointermove',e=>{if(e.pointerId!==jid)return;e.preventDefault();let dx=e.clientX-jx,dy=e.clientY-jy;const l=M.hypot(dx,dy),mx=55;if(l>mx){dx*=mx/l;dy*=mx/l}jdx=dx/mx;jdy=dy/mx;kn.style.left=(jx+dx)+'px';kn.style.top=(jy+dy)+'px'});
+function endJoy(e){if(e.pointerId!==jid)return;jid=null;jdx=jdy=0;kn.style.display='none'}
+J.addEventListener('pointerup',endJoy);J.addEventListener('pointercancel',endJoy);J.addEventListener('lostpointercapture',endJoy);
+LK.addEventListener('pointerdown',e=>{e.preventDefault();lookPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});LK.setPointerCapture(e.pointerId)});
+LK.addEventListener('pointermove',e=>{const p=lookPointers.get(e.pointerId);if(!p)return;e.preventDefault();if(st==='play'&&pl.alive)look((e.clientX-p.x)*2.2,(e.clientY-p.y)*2.2);p.x=e.clientX;p.y=e.clientY});
+function endLook(e){lookPointers.delete(e.pointerId)}
+LK.addEventListener('pointerup',endLook);LK.addEventListener('pointercancel',endLook);LK.addEventListener('lostpointercapture',endLook);
 
 /* ---------- multiplayer: Supabase Realtime ---------- */
 let RM=null,myPeer=null,nt=0,netClockT=0,lastE=null,netAcc={},rtc=100,roomChannel=null,roomReady=false;
