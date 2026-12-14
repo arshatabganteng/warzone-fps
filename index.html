@@ -74,7 +74,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
  <h1>WARZONE<b>SHADOW STRIKE</b></h1>
  <button data-m="dm">CLASSIC DEATHMATCH</button>
  <button data-m="zom">ZOMBIE SURVIVAL</button>
- <button data-m='tdm'>TEAM DEATHMATCH</button><button id='mpb'>ONLINE MULTIPLAYER</button><input type='text' id='pname' maxlength='12' placeholder='Nama pemain'><p class='h' id='mpst'></p>
+ <button data-m='tdm'>TEAM DEATHMATCH</button><button id='mpb'>MULTIPLAYER — COMING SOON</button><p class='h' id='mpst'>Mode multiplayer sedang disiapkan. Mode offline tetap bisa dimainkan.</p>
  <label style="width:240px">Kesulitan <select id="diff0"><option value="0">Mudah</option><option value="1" selected>Normal</option><option value="2">Sulit</option></select></label>
  <button id="set1">PENGATURAN</button>
  <p class="h">PC: WASD gerak · Mouse bidik · Klik kiri tembak · Klik kanan zoom · R reload · Shift lari · Spasi lompat · F senter · 1-4 / scroll ganti senjata · Tab skor · Esc jeda<br>Android: joystick kiri, geser layar kanan untuk bidik, tombol di kanan bawah (putar HP ke landscape).</p>
@@ -403,7 +403,7 @@ function lockPtr(){if(touch)return;try{const p=cv.requestPointerLock();if(p&&p.c
 function fs(){try{const e=document.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}catch(x){}}
 function applyQ(){const sh=S.q>=2;R.shadowMap.enabled=sh;sun.castShadow=sh;const ms=S.q===3?4096:2048;if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}const an=sh?R.capabilities.getMaxAnisotropy():1,tx=[BT,ET,RT,GT];for(const m of bm)tx.push(m.map,m.emissiveMap);for(const t of tx)if(t.anisotropy!==an){t.anisotropy=an;t.needsUpdate=true}scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});resize()}
 function start(m){
- if(m==='mp'&&!RM){$('mpst').textContent='Multiplayer belum tersambung: buka halaman ini lewat claude.ai dengan akun yang punya akses, bukan link publik.';return}aInit();mode=m;Object.assign(pl,{x:0,y:0,z:8,vy:0,yaw:0,pitch:0,hp:100,ar:0,alive:true,k:0,d:0,score:0,team:(m==='dm'||m==='mp')?0:1,name:cleanName()});
+ if(m==='mp'){$('mpst').textContent='MULTIPLAYER COMING SOON — fitur online akan ditambahkan nanti.';return}aInit();mode=m;Object.assign(pl,{x:0,y:0,z:8,vy:0,yaw:0,pitch:0,hp:100,ar:0,alive:true,k:0,d:0,score:0,team:(m==='dm'||m==='mp')?0:1,name:cleanName()});
  W=WD.map(w=>Object.assign({},w,{mag:w.max,res:w.res}));fireT=reloadT=0;deadT=0;eh=1.65;hurt=0;ts=[0,0,0];time=300;wave=0;waveLeft=0;waveT=2;trig=false;semi=true;
  barrels.forEach(b=>{b.alive=true;b.m.visible=true;b.fuse=-1});pick.forEach(p=>{p.on=true;p.m.visible=true});
  setupBots();selW(0);$('feed').innerHTML='';st='play';if(m==='mp')mpEnter();else mpLeave();hadLock=false;show(null);$('hud').style.display='block';gunRoot.visible=true;applyQ();lockPtr();if(touch)fs();
@@ -474,8 +474,7 @@ function netInit(){
  RM.on('hit',m=>{if(m.isMe||mode!=='mp'||st!=='play'||!pl.alive)return;const d=m.data||{};if(d.to!==myPeer)return;dmgActor(pl,clamp(+d.d||0,0,150),peerById(m.peer),d.h===1)});
  RM.on('dead',m=>{if(mode!=='mp')return;const d=m.data||{},vn=cn(d.n)||'?';let kn='-';if(d.by&&d.by===myPeer){pl.k++;pl.score+=d.h?150:100;kn=pl.name;hitT=.3;msg('KILL '+vn,900);chk()}else if(d.by){const b=peerById(d.by);kn=b?b.name:'?'}feed(kn+(d.h?'  ⌖  ':'  ➜  ')+vn)});
  RM.on('bar',m=>{if(m.isMe||mode!=='mp')return;const o=barrels[(m.data&&m.data.i)|0];if(o)boom(o,null,true)})}
-$('mpb').onclick=()=>start('mp');
-(async()=>{try{if(window.claude&&window.claude.use){const r=await window.claude.use('room');if(r){RM=r;netInit();$('mpst').textContent='Room tersambung. Tekan ONLINE MULTIPLAYER untuk bergabung.'}else $('mpst').textContent='Multiplayer tidak tersedia di tampilan ini (butuh login claude.ai dan akses ke halaman).'}}catch(e){}})();
+$('mpb').onclick=()=>{$('mpst').textContent='MULTIPLAYER COMING SOON — mode Deathmatch, Zombie, dan Team Deathmatch sudah siap dimainkan offline.'};
 /* ---------- main loop ---------- */
 let last=0;
 function loop(t){requestAnimationFrame(loop);const dt=M.min(.05,(t-last)/1000||0);last=t;
