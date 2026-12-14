@@ -374,7 +374,7 @@ function update(dt){
   if(waveLeft>0){spT-=dt;if(spT<=0){const b=bots.find(z=>!z.alive&&(z.free||z.dieT>4));if(b){b.mx=60+wave*12>200?200:60+wave*12;const s=pickSpawn(35);spawnBot(b);b.x=s[0]+(rnd()-.5)*4;b.z=s[1]+(rnd()-.5)*4;waveLeft--;spT=.6}}}
   else if(az===0){waveT-=dt;if(waveT<=0){wave++;waveLeft=5+wave*3;waveT=4;pl.hp=M.min(100,pl.hp+25);msg('WAVE '+wave,2000)}}
   T(E.tm,'WAVE '+wave);T(E.tmode,'ZOMBIE SURVIVAL');T(E.tsc,'Sisa: '+(az+waveLeft)+'  Skor: '+pl.score)}
- else{time-=dt;if(time<=0){const a=mode==='tdm'?ts[1]>=ts[2]:ALL.slice().sort((x,y)=>y.k-x.k)[0]===pl;fin(a);return}
+ else{if(mode==='mp'){if(roomHost()){time-=dt}else{/* timer follows the room host */}}else time-=dt;if(time<=0){const a=mode==='tdm'?ts[1]>=ts[2]:ALL.slice().sort((x,y)=>y.k-x.k)[0]===pl;fin(a);return}
   const m=M.ceil(time);T(E.tm,((m/60)|0)+':'+('0'+m%60).slice(-2));T(E.tmode,mode==='dm'?'DEATHMATCH (20 kill)':mode==='mp'?'ONLINE DM (15 kill)':'TEAM DEATHMATCH (30)');T(E.tsc,mode==='tdm'?'Biru '+ts[1]+' - '+ts[2]+' Merah':'Kill: '+pl.k+(mode==='mp'?' · Pemain: '+(bots.length+1):''))}
  camUpdate(dt);hudUpdate(dt)}
 function camUpdate(dt){
@@ -454,7 +454,7 @@ LK.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedT
 const le=e=>{for(const t of e.changedTouches)if(t.identifier===lid)lid=null};LK.addEventListener('touchend',le);LK.addEventListener('touchcancel',le);
 
 /* ---------- multiplayer: Supabase Realtime ---------- */
-let RM=null,myPeer=null,nt=0,lastE=null,netAcc={},rtc=100,roomChannel=null,roomReady=false;
+let RM=null,myPeer=null,nt=0,netClockT=0,lastE=null,netAcc={},rtc=100,roomChannel=null,roomReady=false;
 const esc=s=>{const d=document.createElement('div');d.textContent=String(s);return d.innerHTML};
 const nz=v=>isFinite(v)?clamp(+v,-100,100):0;
 const cn=s=>String(s||'').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,12);
@@ -472,12 +472,15 @@ function updRemote(b,dt){const p=b.pp||{},m=b.p.g,al=p.a===1;b.name=cn(p.n)||'Pe
  if(!b.alive){b.dieT+=dt;m.rotation.x=M.min(b.dieT*3,1)*PI/2;if(b.dieT>4)m.visible=false;return}
  const ox=b.x,oz=b.z,f=M.min(1,dt*14);b.x+=(tx-b.x)*f;b.z+=(tz-b.z)*f;b.y+=(ty-b.y)*f;let dy=(+p.yaw||0)-b.yaw;dy=M.atan2(M.sin(dy),M.cos(dy));b.yaw+=dy*f;m.position.set(b.x,b.y,b.z);m.rotation.y=b.yaw;
  const mv=M.hypot(b.x-ox,b.z-oz);b.ph+=mv*2.4;const sw=mv>.001?M.sin(b.ph)*.7:0;b.p.lL.rotation.x=sw;b.p.lR.rotation.x=-sw}
-function netTick(dt){if(mode!=='mp'||!RM)return;nt-=dt;if(nt>0)return;nt=.08;if(st==='play')chk();RM.presence({mp:1,x:+pl.x.toFixed(2),y:+pl.y.toFixed(2),z:+pl.z.toFixed(2),yaw:+pl.yaw.toFixed(3),a:pl.alive?1:0,k:pl.k,d:pl.d,n:pl.name}).catch(()=>{})}
-function mpEnter(){if(!RM)return;nt=0;RM.presence({mp:1,a:1,x:pl.x,y:0,z:pl.z,yaw:0,k:0,d:0,n:pl.name}).catch(()=>{});syncRemotes();$('roomhud').textContent='ROOM '+roomCode;msg('ROOM '+roomCode+' · BAGIKAN KODE INI KE TEMAN',4000)}
+function roomHost(){if(!RM)return false;const ids=RM.peers().map(p=>p.peer).sort();return ids.length>0&&ids[0]===myPeer}
+function netTick(dt){if(mode!=='mp'||!RM)return;nt-=dt;if(nt>0)return;nt=.08;if(st==='play')chk();RM.emit('pos',{mp:1,x:+pl.x.toFixed(2),y:+pl.y.toFixed(2),z:+pl.z.toFixed(2),yaw:+pl.yaw.toFixed(3),a:pl.alive?1:0,k:pl.k,d:pl.d,n:pl.name}).catch(()=>{});if(roomHost()){netClockT-=.08;if(netClockT<=0){netClockT=.25;RM.emit('clock',{t:time}).catch(()=>{})}}}
+function mpEnter(){if(!RM)return;nt=0;netClockT=0;RM.presence({mp:1,a:1,x:pl.x,y:0,z:pl.z,yaw:0,k:0,d:0,n:pl.name}).catch(()=>{});syncRemotes();$('roomhud').textContent='ROOM '+roomCode;msg('ROOM '+roomCode+' · BAGIKAN KODE INI KE TEMAN',4000)}
 function mpLeave(){clearRemotes();if(RM)RM.presence({mp:null,a:null,x:null,y:null,z:null,yaw:null,k:null,d:null,n:null}).catch(()=>{})}
 function flushNet(){for(const id in netAcc){const q=netAcc[id];if(RM)RM.emit('hit',{to:id,d:M.round(q.d),h:q.h}).catch(()=>{})}netAcc={}}
 function netInit(){
  RM.onPeers(ch=>{const n=ch.peers.filter(p=>!p.isMe&&p.presence&&p.presence.mp===1).length;$('mpst').textContent='Room '+roomCode+' · '+n+' pemain lain online';syncRemotes()});
+ RM.on('pos',m=>{if(m.isMe||mode!=='mp')return;const d=m.data||{};if(!m.peer)return;let b=peerById(m.peer);if(!b){b=addRemote({peer:m.peer});ALL=[pl,...bots]}b.pp=d});
+ RM.on('clock',m=>{if(m.isMe||mode!=='mp')return;const v=Number(m.data&&m.data.t);if(Number.isFinite(v))time=clamp(v,0,300)});
  RM.on('shot',m=>{if(m.isMe||mode!=='mp'||st==='over')return;const d=m.data||{},a=d.a,b=d.b;if(!Array.isArray(a)||!Array.isArray(b))return;const A={x:nz(a[0]),y:clamp(+a[1]||0,0,40),z:nz(a[2])},E2={x:nz(b[0]),y:clamp(+b[1]||0,0,40),z:nz(b[2])};tracer(A,E2);const w=WD[d.w|0]||WD[0];snd(w.snd,.8,M.hypot(A.x-pl.x,A.z-pl.z));part(A.x,A.y,A.z,0,0,0,0xffc060,.7,.06,0,0,true,1)});
  RM.on('hit',m=>{if(m.isMe||mode!=='mp'||st!=='play'||!pl.alive)return;const d=m.data||{};if(d.to!==myPeer)return;dmgActor(pl,clamp(+d.d||0,0,150),peerById(m.peer),d.h===1)});
  RM.on('dead',m=>{if(mode!=='mp')return;const d=m.data||{},vn=cn(d.n)||'?';let kn='-';if(d.by&&d.by===myPeer){pl.k++;pl.score+=d.h?150:100;kn=pl.name;hitT=.3;msg('KILL '+vn,900);chk()}else if(d.by){const b=peerById(d.by);kn=b?b.name:'?'}feed(kn+(d.h?'  ⌖  ':'  ➜  ')+vn)});
@@ -494,7 +497,7 @@ async function connectRoom(code){
  const ch=sbClient.channel('warzone-room-'+roomCode,{config:{presence:{key:myPeer},broadcast:{self:false}}});roomChannel=ch;
  let peersNow=[];const refresh=()=>{const state=ch.presenceState();peersNow=[];for(const [key,items] of Object.entries(state)){const entry=(items||[])[0]||{};peersNow.push({peer:key,isMe:key===myPeer,kind:'viewer',presence:entry})}if(RM)RM._notify({peers:peersNow})};
  ch.on('presence',{event:'sync'},refresh).on('presence',{event:'join'},refresh).on('presence',{event:'leave'},refresh);
- const eventNames=['shot','hit','dead','bar'];for(const ev of eventNames)ch.on('broadcast',{event:ev},msg=>{const d=msg.payload||{};if(d.__from===myPeer)return;if(RM&&RM._events[ev])RM._events[ev]({isMe:false,data:d,peer:d.__from||''})});
+ const eventNames=['pos','clock','shot','hit','dead','bar'];for(const ev of eventNames)ch.on('broadcast',{event:ev},msg=>{const d=msg.payload||{};if(d.__from===myPeer)return;if(RM&&RM._events[ev])RM._events[ev]({isMe:false,data:d,peer:d.__from||''})});
  $('mpst').textContent='Menghubungkan ke room '+roomCode+'...';
  ch.subscribe(async status=>{
   if(status==='SUBSCRIBED'){
