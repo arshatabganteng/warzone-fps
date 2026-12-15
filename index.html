@@ -58,6 +58,8 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
 #knob{display:none;width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,.25);border:2px solid #fff6;transform:translate(-50%,-50%);pointer-events:none;z-index:7}
 .tb{min-width:0!important;width:62px;height:62px;padding:0!important;border-radius:50%;font-size:11px!important;background:rgba(0,0,0,.5);z-index:7}
 #bf{right:26px;bottom:50px;width:88px;height:88px;background:rgba(255,60,20,.5)}#br{right:128px;bottom:36px}#bj{right:30px;bottom:154px}#bz{right:122px;bottom:112px}#bw{right:196px;bottom:80px}#bs{left:26px;bottom:26px}#bp{left:10px;top:10px;width:46px;height:46px}#bl{right:196px;bottom:150px}#bprev{right:196px;bottom:8px}#bscore{right:270px;bottom:8px}#hudedit{position:fixed;left:66px;top:10px;z-index:12;padding:9px 12px!important;font-size:10px!important;background:rgba(0,0,0,.75)!important;border:1px solid #ff6a1a!important;border-radius:8px;color:#fff}#hudsmaller,#hudlarger{position:fixed;top:58px;z-index:12;width:44px;height:38px;padding:0!important;font-size:17px!important;background:rgba(0,0,0,.8)!important;border:1px solid #ff6a1a!important;border-radius:8px;color:#fff}#hudsmaller{left:66px}#hudlarger{left:116px}#hudselected{position:fixed;left:168px;top:68px;z-index:12;font:700 11px Arial;color:#fff;text-shadow:0 1px 3px #000}#pname{font:700 15px Arial;padding:10px;min-width:240px;text-align:center;background:#15181c;color:var(--t);border:2px solid #555;border-radius:4px;-webkit-user-select:text;user-select:text}
+
+#rankCard{width:min(360px,88vw);padding:10px 14px;border:1px solid #ffb34788;background:linear-gradient(135deg,#1c2028ee,#101318ee);border-radius:9px;text-align:left;box-shadow:0 0 18px #ff8c2430}#rankTop{display:flex;justify-content:space-between;align-items:center;gap:12px;font:900 14px Arial;letter-spacing:1px}#rankName{color:#ffc45b;font-size:18px}#rankMeta{font:700 11px Arial;color:#aeb8c3;margin-top:5px}#rankTrack{height:8px;background:#303640;border-radius:8px;overflow:hidden;margin-top:8px}#rankFill{height:100%;width:0;background:linear-gradient(90deg,#ff8a24,#ffe08a);transition:width .25s}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud">
@@ -79,7 +81,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
 </div>
 
 <div id="menu" class="ov on">
- <h1>WARZONE<b>SHADOW STRIKE</b></h1>
+ <h1>WARZONE<b>SHADOW STRIKE</b></h1><div id="rankCard"><div id="rankTop"><span id="rankName">BRONZE I</span><span id="rankIcon">⬡</span></div><div id="rankMeta">0 XP</div><div id="rankTrack"><div id="rankFill"></div></div></div>
  <button data-m="dm">CLASSIC DEATHMATCH</button>
  <button data-m="zom">ZOMBIE SURVIVAL</button>
  <button data-m='tdm'>TEAM DEATHMATCH</button><button id='mpb'>MULTIPLAYER ONLINE</button>
@@ -463,6 +465,13 @@ function mini(){
  for(const b of bots){if(!b.alive)continue;g.fillStyle=b.zomb?'#5fd04a':b.team===pl.team?'#4da3ff':'#ff4a3a';g.beginPath();g.arc(b.x,b.z,2.6,0,PI*2);g.fill()}
  g.restore();g.fillStyle='#ffd23a';g.beginPath();g.moveTo(65,57);g.lineTo(70,70);g.lineTo(60,70);g.fill()}
 
+/* ---------- rank progression ---------- */
+const RANKS=[{name:'BRONZE I',xp:0,icon:'⬡'},{name:'BRONZE II',xp:100,icon:'⬡'},{name:'SILVER I',xp:250,icon:'◇'},{name:'SILVER II',xp:450,icon:'◇'},{name:'GOLD I',xp:700,icon:'✦'},{name:'GOLD II',xp:1000,icon:'✦'},{name:'PLATINUM',xp:1400,icon:'✧'},{name:'DIAMOND',xp:1900,icon:'◆'},{name:'MASTER',xp:2600,icon:'♛'},{name:'LEGEND',xp:3500,icon:'★'}];
+let rankXP=0;try{rankXP=Math.max(0,Number(localStorage.getItem('warzone-rank-xp'))||0)}catch(e){}
+function rankInfo(){let i=0;for(let n=0;n<RANKS.length;n++)if(rankXP>=RANKS[n].xp)i=n;const cur=RANKS[i],next=RANKS[i+1],progress=next?clamp((rankXP-cur.xp)/(next.xp-cur.xp)*100,0,100):100;return {cur,next,progress,needed:next?next.xp-cur.xp:0}}
+function renderRank(){const r=rankInfo();$('rankName').textContent=r.cur.name;$('rankIcon').textContent=r.cur.icon;$('rankMeta').textContent=rankXP+' XP · '+(r.next?(rankXP-r.cur.xp)+' / '+r.needed+' XP ke rank berikutnya':'RANK TERTINGGI');$('rankFill').style.width=r.progress+'%'}
+function awardRankXP(win){const earned=Math.max(20,pl.k*25+Math.floor(pl.score/20)+(win?100:0));rankXP+=earned;try{localStorage.setItem('warzone-rank-xp',String(rankXP))}catch(e){}renderRank();return earned}
+renderRank();
 /* ---------- flow ---------- */
 function show(id){document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));if(id)$(id).classList.add('on')}
 function lockPtr(){if(touch)return;try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{noLock=true})}catch(e){noLock=true}}
@@ -478,8 +487,8 @@ function start(m){
 function pause(){if(st!=='play')return;st='pause';resetControls();try{document.exitPointerLock()}catch(e){}$('sbp').innerHTML=sbHTML();show('pause')}
 function resume(){if(st!=='pause')return;st='play';show(null);lockPtr()}
 function toMenu(){mpLeave();st='menu';$('hud').style.display='none';$('scope').style.display='none';gunRoot.visible=false;try{document.exitPointerLock()}catch(e){}show('menu')}
-function over(t,s){mpLeave();st='over';trig=false;try{document.exitPointerLock()}catch(e){}$('hud').style.display='none';$('scope').style.display='none';gunRoot.visible=false;$('ovt').textContent=t;
- $('ovs').innerHTML='<p>Kill: <b>'+pl.k+'</b> · Mati: <b>'+pl.d+'</b> · Skor: <b>'+pl.score+'</b></p><p class="h">'+s+'</p>';show('over')}
+function over(t,s){const earned=awardRankXP(t==='VICTORY');mpLeave();st='over';trig=false;try{document.exitPointerLock()}catch(e){}$('hud').style.display='none';$('scope').style.display='none';gunRoot.visible=false;$('ovt').textContent=t;
+ $('ovs').innerHTML='<p>Kill: <b>'+pl.k+'</b> · Mati: <b>'+pl.d+'</b> · Skor: <b>'+pl.score+'</b></p><p style="color:#ffc45b;font-weight:900">+'+earned+' RANK XP</p><p class="h">'+s+'</p>';show('over')}
 let setFrom='menu';
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S.diff=+$('diff0').value;$('diff').value=S.diff;start(b.dataset.m)});
 $('set1').onclick=()=>{setFrom='menu';show('settings')};$('set2').onclick=()=>{setFrom='pause';show('settings')};$('back').onclick=()=>show(setFrom);
