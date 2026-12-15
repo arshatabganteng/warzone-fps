@@ -59,7 +59,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
 .tb{min-width:0!important;width:62px;height:62px;padding:0!important;border-radius:50%;font-size:11px!important;background:rgba(0,0,0,.5);z-index:7}
 #bf{right:26px;bottom:50px;width:88px;height:88px;background:rgba(255,60,20,.5)}#br{right:128px;bottom:36px}#bj{right:30px;bottom:154px}#bz{right:122px;bottom:112px}#bw{right:196px;bottom:80px}#bs{left:26px;bottom:26px}#bp{left:10px;top:10px;width:46px;height:46px}#bl{right:196px;bottom:150px}#bprev{right:196px;bottom:8px}#bscore{right:270px;bottom:8px}#hudedit{position:fixed;left:66px;top:10px;z-index:12;padding:9px 12px!important;font-size:10px!important;background:rgba(0,0,0,.75)!important;border:1px solid #ff6a1a!important;border-radius:8px;color:#fff}#hudsmaller,#hudlarger{position:fixed;top:58px;z-index:12;width:44px;height:38px;padding:0!important;font-size:17px!important;background:rgba(0,0,0,.8)!important;border:1px solid #ff6a1a!important;border-radius:8px;color:#fff}#hudsmaller{left:66px}#hudlarger{left:116px}#hudselected{position:fixed;left:168px;top:68px;z-index:12;font:700 11px Arial;color:#fff;text-shadow:0 1px 3px #000}#pname{font:700 15px Arial;padding:10px;min-width:240px;text-align:center;background:#15181c;color:var(--t);border:2px solid #555;border-radius:4px;-webkit-user-select:text;user-select:text}
 
-#rankCard{width:min(360px,88vw);padding:10px 14px;border:1px solid #ffb34788;background:linear-gradient(135deg,#1c2028ee,#101318ee);border-radius:9px;text-align:left;box-shadow:0 0 18px #ff8c2430}#rankTop{display:flex;justify-content:space-between;align-items:center;gap:12px;font:900 14px Arial;letter-spacing:1px}#rankName{color:#ffc45b;font-size:18px}#rankMeta{font:700 11px Arial;color:#aeb8c3;margin-top:5px}#rankTrack{height:8px;background:#303640;border-radius:8px;overflow:hidden;margin-top:8px}#rankFill{height:100%;width:0;background:linear-gradient(90deg,#ff8a24,#ffe08a);transition:width .25s}
+#extras{width:min(360px,90vw);display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:9px;background:#10151c;border:1px solid #ffffff24;border-radius:8px}#extras label{grid-column:1/-1;width:100%;font-size:12px;color:#b9c3ce}#extras select{width:58%;font-size:12px}#extras button{min-width:0;padding:9px 5px;font-size:11px}#dailyCard{width:min(360px,90vw);padding:9px 12px;background:#111820;border:1px solid #ffffff24;border-radius:8px;text-align:left;font:12px Arial;color:#cbd3dc}#dailyCard b{color:#ffc45b}#featurePanel{width:min(380px,92vw);padding:14px;background:#111820;border:1px solid #ff6a1a;border-radius:10px;text-align:left}#featurePanel button{min-width:0;padding:8px 12px;font-size:11px}#rankCard{width:min(360px,88vw);padding:10px 14px;border:1px solid #ffb34788;background:linear-gradient(135deg,#1c2028ee,#101318ee);border-radius:9px;text-align:left;box-shadow:0 0 18px #ff8c2430}#rankTop{display:flex;justify-content:space-between;align-items:center;gap:12px;font:900 14px Arial;letter-spacing:1px}#rankName{color:#ffc45b;font-size:18px}#rankMeta{font:700 11px Arial;color:#aeb8c3;margin-top:5px}#rankTrack{height:8px;background:#303640;border-radius:8px;overflow:hidden;margin-top:8px}#rankFill{height:100%;width:0;background:linear-gradient(90deg,#ff8a24,#ffe08a);transition:width .25s}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud">
@@ -86,7 +86,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
  <button data-m="zom">ZOMBIE SURVIVAL</button>
  <button data-m='tdm'>TEAM DEATHMATCH</button><button id='mpb'>MULTIPLAYER ONLINE</button>
  <label style="width:240px">Kesulitan <select id="diff0"><option value="0">Mudah</option><option value="1" selected>Normal</option><option value="2">Sulit</option></select></label>
- <button id="set1">PENGATURAN</button>
+ <div id="extras"><label>Operator <select id="operatorPick"><option value="RANGER">RANGER</option><option value="SHADOW">SHADOW</option><option value="RECON">RECON</option></select></label><label>Weapon skin <select id="skinPick"><option value="DEFAULT">DEFAULT</option><option value="CRIMSON">CRIMSON</option><option value="ARCTIC">ARCTIC</option><option value="GOLD">GOLD</option></select></label><button id="showMissions">MISI HARIAN</button><button id="showLeaderboard">LEADERBOARD</button></div><div id="dailyCard"></div><button id="set1">PENGATURAN</button>
  <p class="h">PC: WASD gerak · Mouse bidik · Klik kiri tembak · Klik kanan zoom · R reload · Shift lari · Spasi lompat · F senter · 1-4 / scroll ganti senjata · Tab skor · Esc jeda<br>Android: joystick kiri, geser layar kanan untuk bidik, tombol di kanan bawah (putar HP ke landscape).</p>
 </div>
 <div id="mplobby" class="ov"><h1>ONLINE <b>ROOM</b></h1>
@@ -117,6 +117,7 @@ table{border-collapse:collapse;min-width:260px}td,th{padding:4px 14px;border-bot
   <div class="cross-actions"><button id="crossClear" type="button">HAPUS GAMBAR</button><button id="crossUse" type="button">PAKAI GAMBAR</button><button id="crossReset" type="button">RESET DEFAULT</button></div>
  </section>
  <button id="back">KEMBALI</button></div>
+<div id="feature" class="ov"><h1 id="featureTitle">INFO</h1><div id="featurePanel"></div><button id="featureClose">KEMBALI</button></div>
 <div id="over" class="ov"><h1 id="ovt">GAME OVER</h1><div id="ovs"></div><button id="again">MAIN LAGI</button><button id="tomenu">MENU UTAMA</button></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -261,6 +262,7 @@ const mfl=new THREE.PointLight(0xffaa55,0,12);gunRoot.add(mfl);
 
 /* ---------- state ---------- */
 const pl={x:0,y:0,z:8,vy:0,yaw:0,pitch:0,hp:100,ar:0,alive:true,team:0,name:'KAMU',k:0,d:0,score:0};
+let operatorName='RANGER',weaponSkin='DEFAULT';
 const bots=[];let ALL=[pl],W=[],cur=0,st='menu',mode='dm',fireT=0,reloadT=0,kick=0,flashT=0,zoom=false,ads=0,trig=false,semi=true,tSprint=false;
 let deadT=0,eh=1.65,hurt=0,shake=0,hitT=0,bob=0,stepD=0,moving=false,sprinting=false,ts=[0,0,0],time=300,wave=0,waveLeft=0,waveT=2,spT=0,tod=.3,clock=0,hadLock=false,lk=false,noLock=false,mdown=0,msgT=0,sbT=0,mmF=0,emF=0;
 const keys={},E={};['hpb','hpt','arb','art','am','ar','wn','tm','tmode','tsc','msg','hitm','vig','cross','mm','sb','sbt','sbp'].forEach(k=>E[k]=$(k));
@@ -298,7 +300,7 @@ function dmgActor(a,dmg,by,head){if(a.remote){if(a.alive){const q=netAcc[a.peer]
  else{a.hp-=dmg;if(a.hp<=0)kill(a,by,head)}}
 function kill(a,by,head){
  a.alive=false;a.hp=0;a.d++;
- if(by&&by!==a&&!by.remote){by.k++;if(by===pl)pl.score+=head?150:100;if(mode==='tdm')ts[by.team]++}
+ if(by&&by!==a&&!by.remote){by.k++;if(by===pl){daily.kills++;saveDaily()}if(by===pl)pl.score+=head?150:100;if(mode==='tdm')ts[by.team]++}
  if(!a.zomb&&mode!=='mp')feed((by?by.name:'?')+(head?'  ⌖  ':'  ➜  ')+a.name);
  if(a===pl){deadT=3;zoom=false;trig=false;msg('KAMU TERBUNUH',2500);if(mode==='mp'&&RM)RM.emit('dead',{by:by&&by.remote?by.peer:null,n:pl.name,h:head?1:0}).catch(()=>{})}else{a.dieT=0;a.respT=4;if(by===pl){hitT=.3}}
  chk()}
@@ -469,9 +471,26 @@ function mini(){
 const RANKS=[{name:'BRONZE I',xp:0,icon:'⬡'},{name:'BRONZE II',xp:100,icon:'⬡'},{name:'SILVER I',xp:250,icon:'◇'},{name:'SILVER II',xp:450,icon:'◇'},{name:'GOLD I',xp:700,icon:'✦'},{name:'GOLD II',xp:1000,icon:'✦'},{name:'PLATINUM',xp:1400,icon:'✧'},{name:'DIAMOND',xp:1900,icon:'◆'},{name:'MASTER',xp:2600,icon:'♛'},{name:'LEGEND',xp:3500,icon:'★'}];
 let rankXP=0;try{rankXP=Math.max(0,Number(localStorage.getItem('warzone-rank-xp'))||0)}catch(e){}
 function rankInfo(){let i=0;for(let n=0;n<RANKS.length;n++)if(rankXP>=RANKS[n].xp)i=n;const cur=RANKS[i],next=RANKS[i+1],progress=next?clamp((rankXP-cur.xp)/(next.xp-cur.xp)*100,0,100):100;return {cur,next,progress,needed:next?next.xp-cur.xp:0}}
+
+const MISSION_KEY='warzone-daily-missions';
+function dailyData(){const day=new Date().toISOString().slice(0,10);let d;try{d=JSON.parse(localStorage.getItem(MISSION_KEY)||'null')}catch(e){}if(!d||d.day!==day)d={day,kills:0,matches:0,wins:0};return d}
+let daily=dailyData();
+function saveDaily(){try{localStorage.setItem(MISSION_KEY,JSON.stringify(daily))}catch(e){}renderDaily()}
+function renderDaily(){if(!$('dailyCard'))return;$('dailyCard').innerHTML='<b>MISI HARIAN</b><br>Eliminasi 10 musuh: '+Math.min(10,daily.kills)+'/10<br>Mainkan 2 match: '+Math.min(2,daily.matches)+'/2<br>Menangkan 1 match: '+Math.min(1,daily.wins)+'/1'}
+function addLeaderboard(win,mvp){let rows=[];try{rows=JSON.parse(localStorage.getItem('warzone-local-leaderboard')||'[]')}catch(e){}rows.push({name:pl.name,k:pl.k,d:pl.d,score:pl.score,win:!!win,mvp:mvp||'—',date:new Date().toLocaleDateString('id-ID')});rows.sort((a,b)=>b.score-a.score||b.k-a.k);try{localStorage.setItem('warzone-local-leaderboard',JSON.stringify(rows.slice(0,10)))}catch(e){}}
+function showLeaderboard(){let rows=[];try{rows=JSON.parse(localStorage.getItem('warzone-local-leaderboard')||'[]')}catch(e){}$('featureTitle').textContent='LEADERBOARD';$('featurePanel').innerHTML='<p style="color:#9daab7">Lokal di perangkat ini · 10 match terbaik</p>'+(rows.length?'<table style="width:100%"><tr><th>#</th><th>Pemain</th><th>Skor</th><th>K</th></tr>'+rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+r.score+'</td><td>'+r.k+'</td></tr>').join('')+'</table>':'Belum ada hasil match.');show('feature')}
+function showMissions(){$('featureTitle').textContent='MISI HARIAN';$('featurePanel').innerHTML='<p>Eliminasi 10 musuh: <b>'+Math.min(10,daily.kills)+'/10</b></p><p>Mainkan 2 match: <b>'+Math.min(2,daily.matches)+'/2</b></p><p>Menangkan 1 match: <b>'+Math.min(1,daily.wins)+'/1</b></p><p class="h">Misi direset otomatis setiap hari.</p>';show('feature')}
+const SKIN_COLORS={DEFAULT:[0x1a1c1f,0x2e3338,0x5a3b22],CRIMSON:[0x651b24,0xb52c38,0x3b171b],ARCTIC:[0x8ca9bb,0xd9edf5,0x526a7b],GOLD:[0x8a651b,0xe4b83f,0x634516]};
+function applyWeaponSkin(){const c=SKIN_COLORS[weaponSkin]||SKIN_COLORS.DEFAULT;GMT.forEach((m,i)=>m.color.setHex(c[i]))}
+
 function renderRank(){const r=rankInfo();$('rankName').textContent=r.cur.name;$('rankIcon').textContent=r.cur.icon;$('rankMeta').textContent=rankXP+' XP · '+(r.next?(rankXP-r.cur.xp)+' / '+r.needed+' XP ke rank berikutnya':'RANK TERTINGGI');$('rankFill').style.width=r.progress+'%'}
 function awardRankXP(win){const earned=Math.max(20,pl.k*25+Math.floor(pl.score/20)+(win?100:0));rankXP+=earned;try{localStorage.setItem('warzone-rank-xp',String(rankXP))}catch(e){}renderRank();return earned}
-renderRank();
+renderRank();renderDaily();
+try{operatorName=localStorage.getItem('warzone-operator')||'RANGER';weaponSkin=localStorage.getItem('warzone-weapon-skin')||'DEFAULT'}catch(e){}
+$('operatorPick').value=operatorName;$('skinPick').value=weaponSkin;applyWeaponSkin();
+$('operatorPick').onchange=e=>{operatorName=e.target.value;try{localStorage.setItem('warzone-operator',operatorName)}catch(x){}};
+$('skinPick').onchange=e=>{weaponSkin=e.target.value;applyWeaponSkin();try{localStorage.setItem('warzone-weapon-skin',weaponSkin)}catch(x){}};
+$('showMissions').onclick=showMissions;$('showLeaderboard').onclick=showLeaderboard;$('featureClose').onclick=()=>show('menu');
 /* ---------- flow ---------- */
 function show(id){document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));if(id)$(id).classList.add('on')}
 function lockPtr(){if(touch)return;try{const p=cv.requestPointerLock();if(p&&p.catch)p.catch(()=>{noLock=true})}catch(e){noLock=true}}
@@ -487,8 +506,8 @@ function start(m){
 function pause(){if(st!=='play')return;st='pause';resetControls();try{document.exitPointerLock()}catch(e){}$('sbp').innerHTML=sbHTML();show('pause')}
 function resume(){if(st!=='pause')return;st='play';show(null);lockPtr()}
 function toMenu(){mpLeave();st='menu';$('hud').style.display='none';$('scope').style.display='none';gunRoot.visible=false;try{document.exitPointerLock()}catch(e){}show('menu')}
-function over(t,s){const earned=awardRankXP(t==='VICTORY');mpLeave();st='over';trig=false;try{document.exitPointerLock()}catch(e){}$('hud').style.display='none';$('scope').style.display='none';gunRoot.visible=false;$('ovt').textContent=t;
- $('ovs').innerHTML='<p>Kill: <b>'+pl.k+'</b> · Mati: <b>'+pl.d+'</b> · Skor: <b>'+pl.score+'</b></p><p style="color:#ffc45b;font-weight:900">+'+earned+' RANK XP</p><p class="h">'+s+'</p>';show('over')}
+function over(t,s){const win=t==='VICTORY';const earned=awardRankXP(win);daily.matches++;if(win)daily.wins++;saveDaily();const mvp=[...ALL].filter(a=>!a.zomb).sort((a,b)=>(b.k||0)-(a.k||0))[0]||pl;addLeaderboard(win,mvp.name);mpLeave();st='over';trig=false;try{document.exitPointerLock()}catch(e){}$('hud').style.display='none';$('scope').style.display='none';gunRoot.visible=false;$('ovt').textContent=t;
+ $('ovs').innerHTML='<p>Operator: <b>'+esc(operatorName)+'</b></p><p>Kill: <b>'+pl.k+'</b> · Mati: <b>'+pl.d+'</b> · Skor: <b>'+pl.score+'</b></p><p style="color:#ffc45b;font-weight:900">+'+earned+' RANK XP</p><p style="color:#ffd66b;font-weight:900">MVP MATCH: '+esc(mvp.name)+' · '+(mvp.k||0)+' KILL</p><p class="h">'+s+'</p>';show('over')}
 let setFrom='menu';
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S.diff=+$('diff0').value;$('diff').value=S.diff;start(b.dataset.m)});
 $('set1').onclick=()=>{setFrom='menu';show('settings')};$('set2').onclick=()=>{setFrom='pause';show('settings')};$('back').onclick=()=>show(setFrom);
