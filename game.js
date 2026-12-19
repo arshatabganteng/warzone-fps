@@ -1,6 +1,8 @@
+import { optics, sights } from './optics.js';
+import { fallback } from './software.js';
 import { mesh } from './mesh.js';
 import { coast } from './coast.js';
-import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } from './operators.js';
+import { surface, operator, addLens, gunGeometry, firstPersonGloves, suits, finishes } from './operators.js';
 (() => {
   'use strict';
   let RN = Math.random;
@@ -93,20 +95,27 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     el.value = S[k];
   }
   if (touch) document.body.classList.add('touch');
-  const cv = $('c');
-  let R;
+  const cv = $('c'),
+    sightHUD = optics($('scope'));
+  let R, software;
   try {
-    R = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
+    const gl =
+      cv.getContext('webgl2', { antialias: false, powerPreference: 'high-performance' }) ||
+      cv.getContext('webgl', { antialias: false, powerPreference: 'high-performance' });
+    if (gl) R = new THREE.WebGLRenderer({ canvas: cv, context: gl, antialias: false });
   } catch (e) {
-    $('menu').classList.add('failed');
-    $('menu').innerHTML =
-      '<h1>WEBGL TIDAK TERSEDIA</h1><p>Buka di Chrome atau Safari dengan akselerasi grafis aktif.</p>';
-    return;
+    console.warn('WebGL unavailable', e.message);
   }
-  R.shadowMap.type = THREE.PCFSoftShadowMap;
-  R.outputEncoding = THREE.sRGBEncoding;
-  R.toneMapping = THREE.NoToneMapping;
-  const hdr = R.capabilities.isWebGL2 && R.extensions.has('EXT_color_buffer_float');
+  if (R) {
+    R.shadowMap.type = THREE.PCFSoftShadowMap;
+    R.outputEncoding = THREE.sRGBEncoding;
+    R.toneMapping = THREE.NoToneMapping;
+  } else {
+    software = fallback(cv);
+    $('qual').replaceChildren(new Option('Ringan · tanpa WebGL', '0'));
+    $('qual').disabled = true;
+  }
+  const hdr = R?.capabilities.isWebGL2 && R.extensions.has('EXT_color_buffer_float');
   const postTarget = new THREE.WebGLRenderTarget(1, 1, {
     type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType,
     minFilter: THREE.LinearFilter,
@@ -122,14 +131,23 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
       resolution: { value: new THREE.Vector2() },
       quality: { value: 1 },
       exposure: { value: 1 },
+      focus: { value: 0 },
+      lens: { value: 0 },
     },
     vertexShader: `varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position,1.);}`,
     fragmentShader: `
- varying vec2 uv0;uniform sampler2D tDiffuse;uniform vec2 resolution;uniform float quality,exposure;
- vec3 sampleAt(vec2 du){return texture2D(tDiffuse,uv0+du/resolution).rgb;}
+ varying vec2 uv0;uniform sampler2D tDiffuse;uniform vec2 resolution;uniform float quality,exposure,focus,lens;
+ vec2 src;
+ vec3 sampleAt(vec2 du){return texture2D(tDiffuse,src+du/resolution).rgb;}
  float luma(vec3 v){return dot(v,vec3(.299,.587,.114));}
  vec3 flare(vec2 uv){return max(sampleAt(uv)-vec3(.68),vec3(0.));}
  void main(){
+  vec2 centred=uv0-.5;
+  float r=length(centred*resolution)/min(resolution.x,resolution.y);
+  // Native render at 32 degrees, with the final optical magnification
+  // confined to the glass. One scene render even in sniper mode.
+  float glass=lens*(1.-smoothstep(.399,.413,r));
+  src=uv0-centred*glass*(.331-.46*pow(min(r,.4),4.));
   vec3 c=sampleAt(vec2(0.));
   if(quality>.5){
    vec3 up=sampleAt(vec2(0.,.67)),dn=sampleAt(vec2(0.,-.67)),lf=sampleAt(vec2(-.67,0.)),rt=sampleAt(vec2(.67,0.));
@@ -138,6 +156,16 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
   }
   if(quality>1.5){
    c+=(flare(vec2(4.,1.))+flare(vec2(-4.,-1.))+flare(vec2(-1.,4.))+flare(vec2(1.,-4.)))*.035;
+  }
+  if(focus>0.001){
+   float periphery=focus*smoothstep(.21,.68,r)*(1.-glass);
+   if(periphery>.01 && quality>.5){
+    float d=1.95+3.3*periphery;
+    vec3 haze=(sampleAt(vec2(d,-d*.48))+sampleAt(vec2(-d,d*.48))+sampleAt(vec2(d*.48,d))+sampleAt(vec2(-d*.48,-d)))*.25;
+    c=mix(c,haze,periphery*.84);
+   }
+   c*=1.-periphery*.32;
+   c*=mix(vec3(1.),vec3(.96,1.025,1.09),glass);
   }
   vec2 uv=uv0-.5;
   c*=exposure*(1.-.46*dot(uv,uv));
@@ -171,6 +199,12 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     const ratio =
       Math.min(b, [0.8, 1.3, 1.8, 2.5][S.q], Math.sqrt([680000, 1350000, 2400000, 5000000][S.q] / (w * h))) *
       scale;
+    if (software) {
+      software.resize(w, h);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+      return;
+    }
     R.setPixelRatio(ratio);
     R.setSize(w, h, false);
     const db = R.getDrawingBufferSize(postMaterial.uniforms.resolution.value);
@@ -180,6 +214,11 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     city.quality(S.q);
   }
   function applyQ() {
+    if (software) {
+      $('preset').textContent = 'GRAFIS RINGAN';
+      resize();
+      return;
+    }
     R.shadowMap.enabled = sun.castShadow = true;
     const ms = Math.min(R.capabilities.maxTextureSize, [512, 1024, 2048, 3072][S.q]);
     const range = [12, 19, 30, 37][S.q],
@@ -201,6 +240,10 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     resize();
   }
   function present(world, camera, expo = 1) {
+    if (software) {
+      software.render(world, camera, city);
+      return;
+    }
     R.setRenderTarget(postTarget);
     R.render(world, camera);
     postMaterial.uniforms.exposure.value = expo;
@@ -365,6 +408,9 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     st: [380, 0.08, 0.22, 0],
     rl: [4500, 0.06, 0.25, 0],
     hit: [1800, 0.05, 0.3, 0],
+    lift: [950, 0.14, 0.17, 0],
+    settle: [3200, 0.046, 0.08, 0],
+    lower: [610, 0.1, 0.12, 0],
   };
   function snd(k, v, dist) {
     if (!AC) return;
@@ -477,6 +523,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     const g = new THREE.Group();
     gunRoot.add(g);
     g.weapon = mesh(g, gunGeometry('DEFAULT', i), gunMat, 0, 0, 0, false);
+    addLens(g, i);
     g.gloves = mesh(g, firstPersonGloves('RANGER', i), handMat, 0, 0, 0, false);
     return g;
   });
@@ -501,12 +548,13 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     p.rotation.y = pl.yaw;
     avatar.pose(bob * 1.4, moving ? (sprinting ? 1 : 0.75) : 0, pl.pitch, clamp(pl.y * 2, 0, 1));
     third = false;
-    if (S.view === 'tps' && pl.alive && !zoom) {
+    if (S.view === 'tps' && pl.alive && ads < 0.32) {
       const boom = new THREE.Vector3(0.67, 0.46, 3.17).applyQuaternion(cam.quaternion);
       let range = boom.length();
       boom.normalize();
       range = Math.min(range, wallDist(cam.position, boom, range + 0.22) - 0.22);
       if (boom.y < 0) range = Math.min(range, (cam.position.y - 0.28) / -boom.y);
+      range *= 1 - smooth(ads / 0.32);
       if (range > 0.81) {
         cam.position.addScaledVector(boom, range);
         third = true;
@@ -667,11 +715,30 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     if ($('feed').children.length > 5) $('feed').firstChild.remove();
     setTimeout(() => d.remove(), 4500);
   }
+  function smooth(t) {
+    const f = clamp(t, 0, 1);
+    return f * f * (3 - 2 * f);
+  }
+  function aim(enabled) {
+    if (st !== 'play' || !pl.alive || reloadT > 0 || zoom === enabled) return;
+    zoom = enabled;
+    snd(zoom ? 'lift' : 'lower', 1);
+  }
+  function clearSight() {
+    ads = 0;
+    zoom = false;
+    sightHUD.hide();
+    postMaterial.uniforms.lens.value = postMaterial.uniforms.focus.value = 0;
+    $('bz').classList.remove('engaged');
+    $('bz').setAttribute('aria-pressed', 'false');
+    E.cross.style.display = 'block';
+    E.cross.style.opacity = 1;
+  }
   function selW(i) {
+    clearSight();
     cur = i;
     if (avatar) avatar.gun.geometry = gunGeometry(weaponSkin, i);
     reloadT = 0;
-    zoom = false;
     GM.forEach((g, j) => (g.visible = j === i));
     mf.position.set(0, 0.02, WD[i].mz - 0.05);
     mfl.position.copy(mf.position);
@@ -845,7 +912,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     if (!a.zomb && mode !== 'mp') feed((by ? by.name : '?') + (head ? '  ⌖  ' : '  ➜  ') + a.name);
     if (a === pl) {
       deadT = 3;
-      zoom = false;
+      clearSight();
       trig = false;
       msg('KAMU TERBUNUH', 2500);
       if (mode === 'mp' && RM)
@@ -1261,7 +1328,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
   }
   /* ---------- update ---------- */
   function look(dx, dy) {
-    const f = zoom ? 0.45 : 1;
+    const f = 1 - smooth(ads) * (cur === 1 ? 0.74 : 0.5);
     pl.yaw -= dx * 0.0022 * S.sens * f;
     pl.pitch = clamp(pl.pitch - dy * 0.0022 * S.sens * f, -1.45, 1.45);
   }
@@ -1464,28 +1531,42 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     camUpdate(dt);
     hudUpdate(dt);
   }
+  let walkFov = 75;
   function camUpdate(dt) {
     const w = W[cur] || WD[0],
-      tf = zoom && cur === 1 ? 22 : zoom ? 58 : sprinting ? 88 : 75;
-    cam.fov += (tf - cam.fov) * M.min(1, dt * 12);
+      optic = sights[cur];
+    const raising = zoom && pl.alive && reloadT <= 0;
+    const previous = ads;
+    ads = clamp(ads + (dt * (raising ? 1 : -1.38)) / optic.duration, 0, 1);
+    if (previous < 0.9 && ads >= 0.9) snd('settle', 0.88);
+    // Lift, then bring the eye to the sight. The same timeline runs backwards
+    // when the player releases aim before the animation has settled.
+    const sniper = cur === 1,
+      lift = smooth(ads / (sniper ? 0.75 : 1)),
+      focus = smooth((ads - 0.08) / 0.92),
+      glass = smooth((ads - (sniper ? 0.62 : 0.54)) / (sniper ? 0.34 : 0.42));
+    walkFov += ((sprinting ? 88 : 75) - walkFov) * (1 - M.exp(-12 * dt));
+    const scopedFov = software && sniper ? 21.72 : optic.fov;
+    cam.fov = walkFov + (scopedFov - walkFov) * (sniper ? 0.26 * lift + 0.74 * glass : focus);
     cam.updateProjectionMatrix();
+    postMaterial.uniforms.focus.value = focus;
+    postMaterial.uniforms.lens.value = sniper ? glass : 0;
     shake = M.max(0, shake - dt * 2.2);
     const sk = shake * 0.15;
     cam.position.set(
       pl.x + (rnd() - 0.5) * sk,
-      pl.y + eh + M.sin(bob) * 0.04 * (moving ? 1 : 0) + (rnd() - 0.5) * sk,
+      pl.y + eh + M.sin(bob) * 0.04 * (moving ? 1 : 0) * (1 - 0.78 * lift) + (rnd() - 0.5) * sk,
       pl.z + (rnd() - 0.5) * sk,
     );
     cam.rotation.set(pl.pitch, pl.yaw, pl.alive ? 0 : 0.8 * (1 - eh / 1.65));
     playerBody(dt);
-    const sc = zoom && cur === 1 && pl.alive && reloadT <= 0;
-    $('scope').style.display = sc ? 'block' : 'none';
-    gunRoot.visible = pl.alive && !sc && !third;
-    ads += ((zoom ? 1 : 0) - ads) * M.min(1, dt * 10);
+    gunRoot.visible = pl.alive && !third && (!sniper || glass < 0.56);
     kick = M.max(0, kick - dt * 7);
+    sightHUD.show(cur, glass, kick);
+    const arc = 4 * lift * (1 - lift);
     let gy = 0,
-      rx = kick * 0.12,
-      rz = 0;
+      rx = kick * (0.12 - 0.087 * lift) - 0.052 * arc,
+      rz = -0.132 * arc;
     if (reloadT > 0) {
       const s = M.sin((1 - reloadT / w.rt) * PI);
       gy = -s * 0.22;
@@ -1495,12 +1576,15 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     const p = WD[cur].pos,
       bx = M.sin(bob) * 0.012 * (moving ? 1 : 0),
       by = M.abs(M.cos(bob)) * 0.01 * (moving ? 1 : 0);
+    const sprint = sprinting ? 1 - lift : 0;
     gunRoot.position.set(
-      (p[0] * clamp(cam.aspect * 1.24, 0.5, 1) + bx) * (1 - ads),
-      p[1] * (1 - ads) - [0.125, 0, 0.094, 0.083][cur] * ads + by * (1 - ads) + gy + (sprinting ? -0.05 : 0),
-      p[2] + kick * 0.046,
+      (p[0] * clamp(cam.aspect * 1.24, 0.5, 1) + bx) * (1 - lift),
+      (p[1] + by) * (1 - lift) - optic.y * lift + gy - 0.05 * sprint + 0.012 * arc,
+      p[2] + (optic.z - p[2]) * lift + kick * (0.046 - 0.03 * lift) - 0.024 * arc,
     );
-    gunRoot.rotation.set(rx + (sprinting ? 0.25 : 0), sprinting ? 0.3 : 0, rz);
+    gunRoot.rotation.set(rx + sprint * 0.25, sprint * 0.3 + 0.03 * arc, rz);
+    E.cross.style.opacity = 1 - smooth(ads / 0.6);
+    E.cross.style.display = ads >= 0.6 ? 'none' : 'block';
     torch.intensity = flOn && pl.alive ? 2.6 : 0;
     flashT -= dt;
     const fl = flashT > 0;
@@ -1516,6 +1600,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     hitT = M.max(0, hitT - dt);
     hurt = M.max(0, hurt - dt * 0.8);
     $('bz').classList.toggle('engaged', zoom);
+    $('bz').setAttribute('aria-pressed', String(zoom));
     E.hitm.style.opacity = hitT > 0 ? 1 : 0;
     E.vig.style.opacity = M.min(1, hurt + (pl.hp < 30 && pl.alive ? 0.25 + 0.2 * M.sin(clock * 6) : 0));
     const hp = M.max(0, M.ceil(pl.hp));
@@ -1531,7 +1616,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
       '--g',
       6 + (moving ? (sprinting ? 16 : 8) : 0) + w.spr * 300 * (zoom ? 0.4 : 1) + 'px',
     );
-    E.cross.style.display = zoom && cur === 1 ? 'none' : 'block';
+
     if (++mmF % 3 === 0) mini();
     if (keys.Tab || sbT > 0) {
       E.sb.style.display = 'block';
@@ -1779,9 +1864,8 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     trig = false;
     semi = true;
     tSprint = false;
-    zoom = false;
+    clearSight();
     $('bs').style.background = '';
-    $('bz').classList.remove('engaged');
   }
   function start(m) {
     if (m === 'mp' && !RM) {
@@ -1840,7 +1924,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     }
     clock = 0;
     bob = 0;
-    ads = 0;
+    walkFov = 75;
     flOn = false;
     $('bl').classList.remove('engaged');
     sbT = 0;
@@ -1889,7 +1973,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     leaveLobby();
     st = 'menu';
     $('hud').style.display = 'none';
-    $('scope').style.display = 'none';
+    clearSight();
     gunRoot.visible = false;
     try {
       document.exitPointerLock();
@@ -1912,7 +1996,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
       document.exitPointerLock();
     } catch (e) {}
     $('hud').style.display = 'none';
-    $('scope').style.display = 'none';
+    clearSight();
     gunRoot.visible = false;
     $('ovt').textContent = t;
     $('ovs').innerHTML =
@@ -2349,7 +2433,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
       if (e.code === 'Escape' && !e.repeat) {
         if ($('settings').classList.contains('on')) $('back').click();
         else if (st === 'pause') resume();
-        else if ($('mplobby').classList.contains('on')) $('mpcancel').click();
+        else if ($('mplobby')?.classList.contains('on')) $('mpcancel').click();
         else if (st === 'menu') show('menu');
       }
       return;
@@ -2379,20 +2463,20 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('mousedown', (e) => {
-    if (st !== 'play' || touch) return;
+    if (st !== 'play' || (touch && e.button !== 2)) return;
     mdown++;
     if (!lk && !noLock) lockPtr();
     if (e.button === 0) {
       trig = true;
       semi = true;
-    } else if (e.button === 2 && pl.alive) zoom = true;
+    } else if (e.button === 2) aim(true);
   });
   document.addEventListener('mouseup', (e) => {
     mdown = M.max(0, mdown - 1);
     if (e.button === 0) {
       trig = false;
       semi = true;
-    } else if (e.button === 2) zoom = false;
+    } else if (e.button === 2) aim(false);
   });
   document.addEventListener('mousemove', (e) => {
     if (st === 'play' && pl.alive && (lk || (noLock && mdown > 0))) look(e.movementX || 0, e.movementY || 0);
@@ -2447,7 +2531,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     setTimeout(() => (keys.Space = false), 120);
   });
   tb('bz', () => {
-    if (st === 'play' && pl.alive) zoom = !zoom;
+    aim(!zoom);
   });
   tb('bw', () => {
     if (st === 'play' && pl.alive) selW((cur + 1) % 4);
@@ -2539,6 +2623,7 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
   $('hudlarger').addEventListener('click', () => resizeHudButton(0.1));
   $('hudedit').addEventListener('click', () => {
     hudEditing = !hudEditing;
+    if (hudEditing) aim(false);
     $('hudedit').textContent = hudEditing ? 'SIMPAN HUD' : 'ATUR HUD';
     $('hudedit').style.background = hudEditing ? '#b34a16' : 'rgba(0,0,0,.75)';
     $('hudsmaller').style.display = hudEditing ? 'block' : 'none';
@@ -3136,10 +3221,10 @@ import { surface, operator, gunGeometry, firstPersonGloves, suits, finishes } fr
     update(dt);
     if (st !== 'play') return;
     city.tick(dt, clock, S.phase, pl);
-    city.reflect(gunRoot);
+    if (R) city.reflect(gunRoot);
     present(scene, cam, S.phase === 'night' ? 1.68 : 1.04);
     // Reduce only pixel density when a phone consistently falls behind.
-    if (touch && S.q > 0 && S.q < 3 && ms < 250) {
+    if (R && touch && S.q > 0 && S.q < 3 && ms < 250) {
       slow = clamp(slow + (ms > 38 ? 1 : -1), 0, 60);
       if (slow >= 60 && scale > 0.72) {
         scale -= 0.1;

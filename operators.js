@@ -299,6 +299,69 @@ function tailor(id, team) {
   }
   return { torso: body.geom(), head: head.geom(), arms: arms.geom(), legs };
 }
+// Open projection along -Z keeps the view through each scope unobstructed.
+function housing(g, c, y, z, radius, bevel, depth) {
+  const shape = new T.LatheGeometry(
+    [
+      [radius - bevel, -depth / 2],
+      [radius - bevel, depth / 2 - 0.002],
+      [radius - bevel + 0.002, depth / 2],
+      [radius - 0.002, depth / 2],
+      [radius, depth / 2 - 0.002],
+      [radius, -depth / 2 + 0.002],
+      [radius - 0.002, -depth / 2],
+      [radius - bevel, -depth / 2],
+    ].map(([x, z]) => new T.Vector2(x, z)),
+    40,
+  );
+  const sizes = new T.Vector3(1, 1, 1);
+  g.put(shape, c, new T.Vector3(0, y, z), sizes, [Math.PI / 2, 0, 0]);
+  shape.dispose();
+}
+// Glass is attached to the weapon model so highlights follow the lift and recoil.
+export function addLens(group, index) {
+  if (index === 3) return;
+  const scope = index === 1,
+    pump = index === 2;
+  const img = cached('coating', () =>
+    canvasMap(256, 256, (g) => {
+      const edge = g.createRadialGradient(128, 128, 20, 128, 128, 158);
+      edge.addColorStop(0, '#429db409');
+      edge.addColorStop(0.56, '#5099b512');
+      edge.addColorStop(1, '#3388ad88');
+      g.fillStyle = edge;
+      g.fillRect(0, 0, 256, 256);
+      const shine = g.createLinearGradient(0, 0, 190, 240);
+      for (const [x, c] of [
+        [0, '#bcf4ffac'],
+        [0.17, '#9dbdff29'],
+        [0.26, '#83aaff02'],
+        [0.66, '#ffd7a500'],
+        [1, '#ffa25f55'],
+      ])
+        shine.addColorStop(x, c);
+      g.fillStyle = shine;
+      g.fillRect(0, 0, 256, 256);
+    }),
+  );
+  const shape = cached('glass' + index, () =>
+    pump || scope ? new T.CircleGeometry(scope ? 0.04 : 0.042, 36) : new T.PlaneGeometry(0.077, 0.064),
+  );
+  const mat = cached(
+    'coat' + index,
+    () =>
+      new T.MeshBasicMaterial({ map: img, transparent: true, depthWrite: false, opacity: scope ? 0.96 : 0.84 }),
+  );
+  return mesh(
+    group,
+    shape,
+    mat,
+    0,
+    scope ? 0.115 : pump ? 0.132 : 0.118,
+    scope ? 0.139 : pump ? 0.086 : 0.009,
+    false,
+  );
+}
 export function gunGeometry(finish, index) {
   return cached('weapon' + finish + index, () => {
     const [frame, coat, line] = finishes[finish],
@@ -322,7 +385,15 @@ export function gunGeometry(finish, index) {
     }
     if (small) {
       g.box(dark, 0, 0.063, -0.17, 0.01, 0.014, 0.014);
-      for (const s of [-1, 1]) g.box(dark, 0.021 * s, 0.061, 0.129, 0.012, 0.017, 0.02);
+      g.box(0xff7240, 0, 0.066, -0.162, 0.006, 0.007, 0.003);
+      for (const s of [-1, 1]) {
+        g.box(dark, 0.018 * s, 0.062, 0.129, 0.014, 0.018, 0.02);
+        g.box(0xb2ffe0, 0.018 * s, 0.066, 0.14, 0.006, 0.006, 0.002);
+        g.box(frame, 0.027 * s, 0.04, 0.145, 0.009, 0.023, 0.005);
+      }
+      g.box(dark, 0, 0.022, 0.143, 0.046, 0.038, 0.008);
+      g.rod(steel, [0, 0.024, 0.144], [0, 0.024, 0.149], 0.018);
+      g.rod(dark, [0, 0.024, 0.148], [0, 0.024, 0.15], 0.012);
     } else {
       g.box(frame, 0, -0.025, 0.236, 0.061, 0.082, 0.202);
       g.box(dark, 0, -0.03, 0.339, 0.069, 0.117, 0.024);
@@ -331,12 +402,22 @@ export function gunGeometry(finish, index) {
       for (let i = 0; i < 4; i++)
         g.rod(steel, [0, 0.018, end - 0.012 - i * 0.016], [0, 0.018, end - 0.02 - i * 0.016], 0.045);
       if (snipe) {
-        g.box(dark, 0, 0.076, -0.03, 0.036, 0.055, 0.142);
-        g.rod(frame, [0, 0.115, -0.26], [0, 0.115, 0.126], 0.077);
-        for (const z of [-0.26, 0.07]) g.rod(dark, [0, 0.115, z], [0, 0.115, z + 0.074], 0.1);
-        g.rod(0x274659, [0, 0.115, 0.144], [0, 0.115, 0.147], 0.079);
-        g.rod(steel, [0, 0.14, -0.047], [0, 0.181, -0.047], 0.033);
+        g.box(dark, 0, 0.066, -0.03, 0.036, 0.026, 0.142);
+        housing(g, frame, 0.115, -0.071, 0.041, 0.006, 0.35);
+        for (const z of [-0.226, 0.107]) housing(g, dark, 0.115, z, 0.05, 0.011, 0.074);
+        housing(g, steel, 0.115, 0.137, 0.051, 0.004, 0.007);
+        for (let i = 0; i < 6; i++) housing(g, frame, 0.115, 0.09 + i * 0.006, 0.051, 0.004, 0.005);
+        g.rod(dark, [0.039, 0.115, -0.06], [0.063, 0.115, -0.06], 0.039);
+        g.rod(steel, [0, 0.153, -0.047], [0, 0.181, -0.047], 0.033);
       } else if (pump) {
+        housing(g, frame, 0.132, 0.076, 0.049, 0.008, 0.043);
+        housing(g, steel, 0.132, 0.092, 0.05, 0.003, 0.006);
+        g.box(frame, 0, 0.08, 0.076, 0.069, 0.027, 0.066);
+        g.box(dark, 0, 0.079, 0.108, 0.06, 0.018, 0.009);
+        for (const s of [-1, 1]) {
+          g.rod(steel, [s * 0.029, 0.09, 0.109], [s * 0.029, 0.09, 0.115], 0.009);
+          g.box(line, s * 0.022, 0.08, 0.114, 0.007, 0.004, 0.002);
+        }
         g.rod(frame, [0, -0.026, -0.26], [0, -0.026, -0.649], 0.047);
         for (let i = 0; i < 9; i++) g.box(coat, 0, -0.045, -0.233 - i * 0.021, 0.087, 0.074, 0.014);
       } else {
@@ -352,7 +433,17 @@ export function gunGeometry(finish, index) {
         g.rod(frame, [-0.057, 0.082, 0.001], [-0.041, 0.082, 0.001], 0.026);
         g.box(coat, 0, 0.072, 0.033, 0.079, 0.011, 0.003);
         g.box(line, 0.024, 0.072, 0.036, 0.012, 0.004, 0.002);
-        g.box(line, 0, 0.125, 0.007, 0.005, 0.005, 0.003);
+        // Controls, inset screws and witness marks on the back of the optic.
+        for (const s of [-1, 1]) {
+          g.box(steel, s * 0.045, 0.142, 0.026, 0.007, 0.005, 0.002);
+          g.rod(dark, [s * 0.026, 0.074, 0.034], [s * 0.026, 0.074, 0.039], 0.013);
+          g.rod(steel, [s * 0.026, 0.074, 0.039], [s * 0.026, 0.074, 0.04], 0.007);
+          g.box(dark, s * 0.026, 0.074, 0.041, 0.006, 0.0016, 0.001, [0, 0, s * 0.7]);
+          g.box(dark, s * 0.016, 0.157, 0.027, 0.009, 0.002, 0.002);
+        }
+        g.box(frame, 0, 0.074, 0.035, 0.026, 0.013, 0.007);
+        for (let i = 0; i < 3; i++)
+          g.box(line, (i - 1) * 0.005, 0.074, 0.039, 0.0028, 0.005, 0.001, [0, 0, -0.39]);
       }
       g.box(dark, 0, 0.068, end, 0.015, 0.041, 0.018);
       for (let i = 0; i < 4; i++)
@@ -432,6 +523,9 @@ export function operator(parent, id, finish = 'DEFAULT', idx = 0, team = 0) {
   const legs = data.legs.map(([t, k], i) => {
     const hip = mesh(g, t, fabric, i ? 0.105 : -0.105, 0.884, 0);
     return { hip, knee: mesh(hip, k, fabric, 0, -0.413, -0.022) };
+  });
+  g.traverse((o) => {
+    if (o.isMesh) o.userData.character = true;
   });
   return {
     g,

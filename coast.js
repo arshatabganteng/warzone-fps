@@ -972,5 +972,5 @@ export function coast({ scene, cam, hemi, sun, R, stars, B, pick, barrels, rnd, 
       tex.needsUpdate = true;
     }
   }
-  return { tick, quality, reflect };
+  return { tick, quality, reflect, bay, clouds, day, dusk, dir };
 }
